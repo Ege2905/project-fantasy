@@ -69,7 +69,9 @@ namespace ProjectFantasy.EditorTools
         public static string Generate()
         {
             boxCount = 0;
+            CombatSetup.EnsureTextMeshProEssentials();
             LoadMaterials();
+            CombatSetup.CreateWeapons();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             SetupEnvironment();
@@ -128,7 +130,14 @@ namespace ProjectFantasy.EditorTools
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
 
-            SpawnPlayer(new Vector3(0f, 0.1f, -34f));
+            var player = SpawnPlayer(new Vector3(0f, 0.1f, -34f));
+
+            // Combat: weapons on the player, loot, training dummies, HUD (outside the NavMesh root).
+            CombatSetup.EquipPlayer(player);
+            var gameplay = new GameObject("Gameplay").transform;
+            CombatSetup.PlaceLoot(gameplay);
+            CombatSetup.PlaceDummies(gameplay, c => mats.Values.First(m => m.color == c));
+            CombatSetup.CreateHud();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             int navTriangles = BakeNavMesh(surface);
@@ -559,7 +568,7 @@ namespace ProjectFantasy.EditorTools
         }
 
         // The local player: CharacterController movement plus the HD-2D pixel-art billboard.
-        static void SpawnPlayer(Vector3 feet)
+        static GameObject SpawnPlayer(Vector3 feet)
         {
             var heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
             if (heroMat == null)
@@ -608,6 +617,7 @@ namespace ProjectFantasy.EditorTools
                 cam.transform.position = feet + Vector3.up * cam.focusHeight + cam.offset;
                 cam.transform.rotation = Quaternion.Euler(cam.pitch, 0, 0);
             }
+            return player;
         }
 
         static void AddToBuildSettings()
@@ -639,6 +649,8 @@ namespace ProjectFantasy.EditorTools
             Add("Bark", Palette.Bark);
             Add("CharacterPrimary", Palette.CharacterPrimary, 0.3f);
             Add("Accent", Palette.Accent, 0.3f);
+            Add("Straw", Palette.Straw);
+            Add("Life", Palette.Life);
             BuildFadeLibrary();
         }
 

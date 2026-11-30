@@ -43,6 +43,14 @@ namespace ProjectFantasy
         public static readonly Color Outline = Hex("#2A2233");            // pixel-art outline
         public static readonly Color Accent = Hex("#F2C14E");
 
+        // Combat and loot
+        public static readonly Color Steel = Hex("#C9CFD6");      // blades, armor
+        public static readonly Color Fire = Hex("#FF8A3D");       // fire magic, explosions
+        public static readonly Color Magic = Hex("#8F6BFF");      // mana
+        public static readonly Color Life = Hex("#D9534F");       // health bar, potions
+        public static readonly Color Straw = Hex("#D9B86A");      // training dummies
+        public static readonly Color UiPanel = Hex("#1E1B2B");    // HUD backgrounds
+
         static Color Hex(string hex)
         {
             ColorUtility.TryParseHtmlString(hex, out var c);

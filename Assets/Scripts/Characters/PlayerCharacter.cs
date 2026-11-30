@@ -42,6 +42,16 @@ namespace ProjectFantasy.Characters
         float lastGroundedTime = -10f, lastJumpPressedTime = -10f;
         bool jumpHeld;
 
+        Vector2 aimFacing;
+        bool hasAim;
+
+        // Called every frame by the combat system so the sprite looks where the player aims.
+        public void SetAimFacing(Vector2 direction)
+        {
+            aimFacing = direction;
+            hasAim = direction.sqrMagnitude > 0.0001f;
+        }
+
         // Scripted input for automated tests and cutscenes (overrides devices while set).
         bool scripted;
         Vector2 scriptedMove;
@@ -58,11 +68,13 @@ namespace ProjectFantasy.Characters
             ReadInput(out var move, out bool sprint, out bool jumpPressed, out jumpHeld);
             float dt = Time.deltaTime;
 
-            // Facing follows the dominant input axis (horizontal wins ties so diagonals stay readable).
-            if (move.sqrMagnitude > 0.01f)
-                Facing = Mathf.Abs(move.x) >= Mathf.Abs(move.y) * 0.9f
-                    ? (move.x > 0 ? Facing.Right : Facing.Left)
-                    : (move.y > 0 ? Facing.Up : Facing.Down);
+            // Facing follows the aim when a weapon system aims, otherwise the dominant input axis
+            // (horizontal wins ties so diagonals stay readable).
+            Vector2 look = hasAim ? aimFacing : move;
+            if (look.sqrMagnitude > 0.01f)
+                Facing = Mathf.Abs(look.x) >= Mathf.Abs(look.y) * 0.9f
+                    ? (look.x > 0 ? Facing.Right : Facing.Left)
+                    : (look.y > 0 ? Facing.Up : Facing.Down);
 
             IsSprinting = sprint && move.sqrMagnitude > 0.01f;
             float speed = IsSprinting ? sprintSpeed : walkSpeed;
@@ -135,7 +147,7 @@ namespace ProjectFantasy.Characters
             if (pad != null)
             {
                 move += pad.leftStick.ReadValue();
-                sprint |= pad.leftStickButton.isPressed || pad.rightTrigger.isPressed;
+                sprint |= pad.leftStickButton.isPressed || pad.leftShoulder.isPressed; // right trigger attacks
                 jumpPressed |= pad.buttonSouth.wasPressedThisFrame;
                 held |= pad.buttonSouth.isPressed;
             }
