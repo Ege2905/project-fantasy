@@ -40,6 +40,118 @@ namespace ProjectFantasy.UI
             }
             Build();
             BuildMatchInfo();
+            BuildZoneInfo();
+        }
+
+        // ---------- Zone: minimap, timer, fog warning ----------
+
+        const float MapPx = 240f, MapHalfMeters = 150f;
+        RectTransform mapRect, zoneRing, nextZoneRing, playerDot;
+        TextMeshProUGUI zoneText, warningText;
+        Image fogOverlay;
+        GameObject warningGroup;
+
+        void BuildZoneInfo()
+        {
+            fogOverlay = Img(root, "FogOverlay", Vector2.zero, Vector2.zero, Palette.Magic);
+            fogOverlay.rectTransform.anchorMin = Vector2.zero;
+            fogOverlay.rectTransform.anchorMax = Vector2.one;
+            fogOverlay.rectTransform.sizeDelta = Vector2.zero;
+            fogOverlay.transform.SetAsFirstSibling();
+            fogOverlay.gameObject.SetActive(false);
+
+            var panel = Panel(root, "MiniMap", new Vector2(0, 1), new Vector2(32, -32 - MapPx - 16), new Vector2(MapPx + 16, MapPx + 16));
+            mapRect = Rect(panel, "Map", Vector2.zero, new Vector2(8, 8), new Vector2(MapPx, MapPx));
+            mapRect.gameObject.AddComponent<RectMask2D>();
+            Img(mapRect, "Ground", Vector2.zero, new Vector2(MapPx, MapPx), Palette.MeadowDark);
+            MapRect(-3, -150, 3, 47, Palette.Cobble);        // north-south road
+            MapRect(-150, -43, 150, -37, Palette.Cobble);    // east-west road
+            MapRect(-15, -52, 15, -28, Palette.Cobble);      // market
+            MapRect(-35, 45, 35, 105, Palette.CastleStone);  // castle
+
+            var ring = RingSprite();
+            nextZoneRing = Img(mapRect, "NextZone", Vector2.zero, Vector2.one, Palette.Plaster).rectTransform;
+            nextZoneRing.GetComponent<Image>().sprite = ring;
+            zoneRing = Img(mapRect, "Zone", Vector2.zero, Vector2.one, Palette.Magic).rectTransform;
+            zoneRing.GetComponent<Image>().sprite = ring;
+            nextZoneRing.pivot = zoneRing.pivot = new Vector2(0.5f, 0.5f);
+            playerDot = Img(mapRect, "Player", Vector2.zero, new Vector2(10, 10), Palette.Accent).rectTransform;
+            playerDot.pivot = new Vector2(0.5f, 0.5f);
+
+            zoneText = Text(root, "ZoneTimer", "", new Vector2(32, -32 - MapPx - 16 - 44), new Vector2(760, 36), 24, Palette.Plaster, TextAlignmentOptions.Left);
+            zoneText.rectTransform.anchorMin = zoneText.rectTransform.anchorMax = new Vector2(0, 1);
+
+            warningGroup = Panel(root, "FogWarning", new Vector2(0.5f, 1), new Vector2(-420, -32 - 60), new Vector2(840, 60)).gameObject;
+            warningText = Text((RectTransform)warningGroup.transform, "Text", "Du bist im Nebel!", new Vector2(10, 8), new Vector2(820, 44), 26, Palette.Magic, TextAlignmentOptions.Center);
+            warningGroup.SetActive(false);
+        }
+
+        void MapRect(float x0, float z0, float x1, float z1, Color c)
+        {
+            var img = Img(mapRect, "Mark", MapPos(x0, z0), MapPos(x1, z1) - MapPos(x0, z0), c);
+            img.rectTransform.pivot = Vector2.zero;
+        }
+
+        static Vector2 MapPos(float x, float z) =>
+            new Vector2((x + MapHalfMeters) / (2f * MapHalfMeters) * MapPx, (z + MapHalfMeters) / (2f * MapHalfMeters) * MapPx);
+
+        static Sprite RingSprite()
+        {
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[size * size];
+            float r = size * 0.5f - 1f, inner = r - 7f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size * 0.5f, size * 0.5f));
+                    float a = Mathf.Clamp01(r - d) * Mathf.Clamp01(d - inner);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+        }
+
+        void UpdateZoneInfo()
+        {
+            var zone = ZoneController.Instance;
+            if (zone == null || mapRect == null) return;
+
+            PlaceRing(zoneRing, zone.Center, zone.Radius);
+            PlaceRing(nextZoneRing, zone.NextCenter, zone.NextRadius);
+            nextZoneRing.gameObject.SetActive(zone.State == ZoneController.PhaseState.Waiting);
+            var pp = player.transform.position;
+            playerDot.anchoredPosition = MapPos(pp.x, pp.z);
+
+            float t = Mathf.Max(0f, zone.TimeLeft / Mathf.Max(0.01f, zone.timeScale));
+            string clock = $"{(int)t / 60}:{(int)t % 60:00}";
+            string phase = $"Phase {zone.PhaseIndex + 1}/{zone.phases.Length}";
+            switch (zone.State)
+            {
+                case ZoneController.PhaseState.Waiting: zoneText.text = $"{phase}   ·   Nebel zieht in {clock}"; zoneText.color = Palette.Plaster; break;
+                case ZoneController.PhaseState.Shrinking: zoneText.text = $"{phase}   ·   Nebel zieht sich zusammen  {clock}"; zoneText.color = Palette.Magic; break;
+                default: zoneText.text = "Der Nebel hat alles verschluckt"; zoneText.color = Palette.Magic; break;
+            }
+
+            bool outside = local != null && local.IsAlive && !zone.IsInside(pp);
+            warningGroup.SetActive(outside);
+            fogOverlay.gameObject.SetActive(outside);
+            if (outside)
+            {
+                var c = Palette.Magic;
+                c.a = 0.16f + Mathf.Sin(Time.time * 4f) * 0.05f;
+                fogOverlay.color = c;
+                warningText.text = $"Im Nebel!  {zone.DamagePerSecond:0} Schaden/s  ·  zurück in die Zone";
+            }
+        }
+
+        void PlaceRing(RectTransform ring, Vector2 center, float radius)
+        {
+            ring.anchoredPosition = MapPos(center.x, center.y);
+            float d = radius / MapHalfMeters * MapPx;
+            ring.sizeDelta = new Vector2(d, d);
+            ring.gameObject.SetActive(radius > 0.05f);
         }
 
         void OnEnable() => Combatant.Killed += OnKilled;
@@ -47,7 +159,7 @@ namespace ProjectFantasy.UI
 
         void OnKilled(Combatant killer, Combatant victim, string weapon)
         {
-            string k = killer != null ? killer.displayName : "Die Welt";
+            string k = killer != null ? killer.displayName : weapon; // no killer: the fog
             feed.Add(($"{k}  »  {victim.displayName}  ({weapon})", Time.time)); // » is in the default font, → is not
             if (feed.Count > 5) feed.RemoveAt(0);
         }
@@ -61,9 +173,9 @@ namespace ProjectFantasy.UI
             feedText = Text(feedRt, "Text", "", Vector2.zero, new Vector2(560, 190), 22, Palette.Plaster, TextAlignmentOptions.TopRight);
             feedText.textWrappingMode = TextWrappingModes.Normal;
 
-            bannerGroup = Panel(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(-330, 90), new Vector2(660, 150)).gameObject;
-            bannerText = Text((RectTransform)bannerGroup.transform, "Title", "", new Vector2(10, 62), new Vector2(640, 76), 60, Palette.Accent, TextAlignmentOptions.Center);
-            bannerSub = Text((RectTransform)bannerGroup.transform, "Sub", "", new Vector2(10, 14), new Vector2(640, 44), 26, Palette.Plaster, TextAlignmentOptions.Center);
+            bannerGroup = Panel(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(-420, 90), new Vector2(840, 150)).gameObject;
+            bannerText = Text((RectTransform)bannerGroup.transform, "Title", "", new Vector2(10, 62), new Vector2(820, 76), 60, Palette.Accent, TextAlignmentOptions.Center);
+            bannerSub = Text((RectTransform)bannerGroup.transform, "Sub", "", new Vector2(10, 14), new Vector2(820, 44), 26, Palette.Plaster, TextAlignmentOptions.Center);
             bannerGroup.SetActive(false);
         }
 
@@ -84,7 +196,8 @@ namespace ProjectFantasy.UI
                 bannerText.text = "Besiegt";
                 bannerText.color = Palette.Life;
                 float left = Mathf.Max(0f, local.respawnDelay - (Time.time - local.DefeatedAt));
-                bannerSub.text = $"Platz {local.Placement}   ·   {local.Kills} Besiegte" + (local.respawnAfterDefeat ? $"   ·   zurück in {Mathf.CeilToInt(left)}" : "");
+                bannerSub.text = $"Platz {local.Placement}   ·   {local.Kills} Besiegte" +
+                                 (local.CanRespawn ? $"   ·   zurück in {Mathf.CeilToInt(left)}" : "   ·   Enter: neue Runde");
             }
             else if (alive == 1 && Combatant.All.Count > 1 || matchWon)
             {
@@ -92,9 +205,19 @@ namespace ProjectFantasy.UI
                 bannerGroup.SetActive(true);
                 bannerText.text = "Sieg!";
                 bannerText.color = Palette.Accent;
-                bannerSub.text = $"Platz 1   ·   {local.Kills} Besiegte";
+                bannerSub.text = $"Platz 1   ·   {local.Kills} Besiegte   ·   Enter: neue Runde";
             }
             else bannerGroup.SetActive(false);
+
+            // Round over (one or nobody left, or the player is out for good): Enter / Start reloads the map.
+            if (alive <= 1 || (!local.IsAlive && !local.CanRespawn))
+            {
+                var k = Keyboard.current;
+                var pad = Gamepad.current;
+                if ((k != null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) ||
+                    (pad != null && pad.startButton.wasPressedThisFrame))
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            }
         }
 
         // ---------- Build ----------
@@ -225,6 +348,7 @@ namespace ProjectFantasy.UI
         {
             if (player == null || root == null) return;
             UpdateMatchInfo();
+            UpdateZoneInfo();
 
             if (health != null)
             {

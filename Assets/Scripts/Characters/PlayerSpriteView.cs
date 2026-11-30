@@ -69,15 +69,20 @@ namespace ProjectFantasy.Characters
         {
             if (character == null || quad == null) return;
 
-            // Defeated (movement switched off): lie flat on the ground.
+            // Defeated (movement switched off): toppled onto its side, still facing the camera so the
+            // body reads as lying down (a sprite laid flat on the ground looks like a short standing one).
             if (!character.enabled)
             {
-                SetFrame(IdleCol, (int)Facing.Down);
-                var flat = Quaternion.Euler(90f, 0f, 0f);
+                SetFrame(FallCol, (int)Facing.Down);
+                var cam0 = Camera.main;
+                float pitch0 = cam0 != null ? Mathf.DeltaAngle(0f, cam0.transform.eulerAngles.x) : 0f;
+                float yaw0 = cam0 != null ? cam0.transform.eulerAngles.y : 0f;
+                var lying = Quaternion.Euler(pitch0, yaw0, 0f) * Quaternion.Euler(0f, 0f, 90f);
                 var qt = quad.transform;
-                qt.rotation = flat;
+                qt.rotation = lying;
                 qt.localScale = new Vector3(width, height, 1f);
-                qt.position = character.transform.position + Vector3.up * 0.06f + flat * (Vector3.up * (height * 0.5f));
+                // The sprite's long axis now runs sideways; lift it by half its width so it rests on the ground.
+                qt.position = character.transform.position + Vector3.up * (width * 0.45f);
                 return;
             }
 

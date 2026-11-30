@@ -11,6 +11,7 @@ namespace ProjectFantasy.Combat
         public Vector3 direction;
         public float knockback;
         public string weaponName;
+        public bool ignoreArmor; // the zone's fog goes straight to health
     }
 
     // Health with armor on top: armor absorbs damage first, then health takes the rest.
@@ -41,7 +42,7 @@ namespace ProjectFantasy.Combat
         public void TakeDamage(DamageInfo info)
         {
             if (IsDead || info.amount <= 0f) return;
-            float armorLost = Mathf.Min(Armor, info.amount);
+            float armorLost = info.ignoreArmor ? 0f : Mathf.Min(Armor, info.amount);
             Armor -= armorLost;
             float healthLost = Mathf.Min(Current, info.amount - armorLost);
             Current -= healthLost;

@@ -140,6 +140,7 @@ namespace ProjectFantasy.EditorTools
                 s.floors > 1 ? new Vector3(s.x, StoreyH + 0.05f, s.z - s.d * 0.2f) : (Vector3?)null)).ToList());
             CombatSetup.PlaceDummies(gameplay, c => mats.Values.First(m => m.color == c));
             CombatSetup.CreateBotSpawner(15);
+            CombatSetup.CreateZone();
             CombatSetup.CreateHud();
 
             EditorSceneManager.SaveScene(scene, ScenePath);

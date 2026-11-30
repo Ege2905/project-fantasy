@@ -13,7 +13,7 @@ namespace ProjectFantasy.Combat
     [RequireComponent(typeof(PlayerCharacter), typeof(PlayerCombat), typeof(Combatant))]
     public class BotBrain : MonoBehaviour
     {
-        public enum State { Wander, Loot, Fight, Hunt }
+        public enum State { Wander, Loot, Fight, Hunt, Rotate }
 
         [Header("Senses")]
         public float sightRange = 24f;
@@ -100,6 +100,17 @@ namespace ProjectFantasy.Combat
             }
 
             bool armed = BestSlotFor(sightRange) >= 0;
+
+            // The fog comes first: outside the zone, or outside the next circle when it is about to
+            // close, walk in (and keep shooting at whoever is in sight on the way).
+            if (MustRotate())
+            {
+                Current = State.Rotate;
+                if (seen != null && armed) ChooseWeapon(Vector3.Distance(transform.position, seen.transform.position));
+                SetDestination(ZoneController.Instance.SafePointFor(transform.position));
+                return;
+            }
+
             if (Target != null && seen != null && armed)
             {
                 Current = State.Fight;
@@ -125,6 +136,20 @@ namespace ProjectFantasy.Combat
 
             Current = State.Wander;
             if (!hasDestination || Arrived(2f)) SetDestination(RandomPoint());
+        }
+
+        bool MustRotate()
+        {
+            var zone = ZoneController.Instance;
+            if (zone == null) return false;
+            Vector3 pos = transform.position;
+            if (!zone.IsInside(pos)) return true;
+            if (zone.IsInsideNext(pos)) return false;
+            // Outside the next circle: leave early enough to make it at sprint speed.
+            float dist = Vector2.Distance(new Vector2(pos.x, pos.z), zone.NextCenter) - zone.NextRadius;
+            float travel = dist / Mathf.Max(1f, body.sprintSpeed) + 8f;
+            float timeLeft = zone.State == ZoneController.PhaseState.Shrinking ? 0f : zone.TimeLeft / Mathf.Max(0.01f, zone.timeScale);
+            return timeLeft <= travel;
         }
 
         Combatant FindVisibleEnemy()
@@ -224,9 +249,11 @@ namespace ProjectFantasy.Combat
             Pickup best = null;
             float bestScore = float.MaxValue;
             bool freeSlot = System.Array.IndexOf(combat.slots, null) >= 0;
+            var zone = ZoneController.Instance;
             foreach (var p in Pickup.All)
             {
                 if (p == null) continue;
+                if (zone != null && !zone.IsInside(p.transform.position)) continue; // not worth the fog
                 float d = Vector3.Distance(transform.position, p.transform.position);
                 if (d > lootSearchRadius) continue;
                 float value = Value(p, freeSlot);
@@ -281,13 +308,15 @@ namespace ProjectFantasy.Combat
 
         Vector3 RandomPoint()
         {
+            var zone = ZoneController.Instance;
             for (int i = 0; i < 8; i++)
             {
                 var c = Random.insideUnitCircle * wanderRadius;
                 var p = transform.position + new Vector3(c.x, 0f, c.y);
+                if (zone != null && !zone.IsInsideNext(p)) continue; // roam toward where the fight will be
                 if (NavMesh.SamplePosition(p, out var hit, 4f, NavMesh.AllAreas)) return hit.position;
             }
-            return transform.position;
+            return zone != null ? zone.SafePointFor(transform.position) : transform.position;
         }
 
         Vector2 Steer()
@@ -333,14 +362,15 @@ namespace ProjectFantasy.Combat
 
         void Act(Vector2 move)
         {
-            bool sprint = (Current == State.Loot || Current == State.Hunt) && move.sqrMagnitude > 0.1f;
+            bool sprint = (Current == State.Loot || Current == State.Hunt || Current == State.Rotate) && move.sqrMagnitude > 0.1f;
             bool jump = jumpThisFrame && !wasJumping;
             wasJumping = jumpThisFrame;
             body.SetScriptedInput(move, sprint, jump);
 
             Vector3 aim = transform.position + Vector3.up + new Vector3(move.x, 0f, move.y) * 5f;
             bool fire = false;
-            if (Current == State.Fight && Target != null)
+            bool shootOnTheWay = Current == State.Rotate && Target != null && Time.time - lastSeenTime < 0.5f;
+            if ((Current == State.Fight || shootOnTheWay) && Target != null)
             {
                 Vector3 targetPos = Target.transform.position + Vector3.up * 1.0f;
                 float dist = Vector3.Distance(transform.position, targetPos);

@@ -28,6 +28,17 @@ namespace ProjectFantasy.Combat
         public float DefeatedAt { get; private set; } = -1f;
         public Health Health => health;
 
+        // Prototype respawn only while the round is still being fought.
+        public bool CanRespawn
+        {
+            get
+            {
+                if (!respawnAfterDefeat || AliveCount < 2) return false;
+                var zone = ZoneController.Instance;
+                return zone == null || zone.State != ZoneController.PhaseState.Closed;
+            }
+        }
+
         Health health;
         PlayerCharacter body;
         PlayerCombat combat;
@@ -89,14 +100,15 @@ namespace ProjectFantasy.Combat
             if (DefeatedAt < 0f || IsAlive) return;
             float since = Time.time - DefeatedAt;
             if (!isLocalPlayer && since > removeDelay) Destroy(gameObject);
-            else if (isLocalPlayer && respawnAfterDefeat && since > respawnDelay) Respawn();
+            else if (isLocalPlayer && CanRespawn && since > respawnDelay) Respawn();
         }
 
         void Respawn()
         {
             body.enabled = true;
             combat.enabled = true;
-            body.Teleport(respawnPoint);
+            var zone = ZoneController.Instance;
+            body.Teleport(zone != null && !zone.IsInside(respawnPoint) ? zone.SafePointFor(respawnPoint) + Vector3.up * 0.05f : respawnPoint);
             controller.enabled = true;
             combat.ResetLoadout();
             health.ResetFull();

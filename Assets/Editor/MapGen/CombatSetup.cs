@@ -197,6 +197,42 @@ namespace ProjectFantasy.EditorTools
             spawner.skins = skins.ToArray();
         }
 
+        // The shrinking magic fog, with a translucent violet wall material authored as an asset
+        // (so the transparent shader variant ships in builds).
+        public static void CreateZone()
+        {
+            const string path = "Assets/Materials/Palette/Faded/M_ZoneWall.mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.defaultMaterial);
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.SetFloat("_Cull", 0f); // seen from inside and outside
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            m.SetFloat("_Smoothness", 0f);
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", Palette.Magic * 0.6f);
+            var c = Palette.Magic;
+            c.a = 0.32f;
+            m.color = c;
+            EditorUtility.SetDirty(m);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject("Zone");
+            var zone = go.AddComponent<ZoneController>();
+            zone.wallMaterial = m;
+        }
+
         public static void CreateHud()
         {
             new GameObject("HUD").AddComponent<GameHud>();
