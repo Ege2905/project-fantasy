@@ -1,0 +1,47 @@
+using UnityEngine;
+
+namespace ProjectFantasy
+{
+    // ART BIBLE — "Sunlit Kingdom"
+    // Style: Sunlit storybook kingdom diorama — matte, chunky stone and timber architecture,
+    //        soft-lit low-detail geometry that lets pixel-art characters pop against it.
+    // Mood:  Late-afternoon sun from the south-west, warm key light, cool blue-slate shadow
+    //        bounce, light haze swallowing the distance.
+    //
+    // Every color in the project reads from here (materials, fog, lights, UI, VFX).
+    public static class Palette
+    {
+        // Ground
+        public static readonly Color Meadow = Hex("#6E9A4B");
+        public static readonly Color MeadowDark = Hex("#557A3A");
+        public static readonly Color Cobble = Hex("#B8A27E");
+        public static readonly Color Earth = Hex("#4A3A2C");
+
+        // Architecture
+        public static readonly Color Plaster = Hex("#E6D8BC");
+        public static readonly Color Timber = Hex("#6B4A2F");
+        public static readonly Color CastleStone = Hex("#9C968A");
+        public static readonly Color CastleStoneDark = Hex("#7D786E");
+        public static readonly Color RoofTerracotta = Hex("#B5523B");
+
+        // Nature
+        public static readonly Color Foliage = Hex("#3F6B3A");
+        public static readonly Color Bark = Hex("#5A3F2A");
+
+        // Light and air
+        public static readonly Color Shadow = Hex("#5D6B8A");
+        public static readonly Color Sky = Hex("#9FC3DD");
+        public static readonly Color Haze = Hex("#C9D6DE");
+        public static readonly Color SunLight = Hex("#FFE4C2");
+
+        // Characters and highlights
+        public static readonly Color CharacterPrimary = Hex("#3E6FB0");
+        public static readonly Color Accent = Hex("#F2C14E");
+
+        static Color Hex(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out var c);
+            return c;
+        }
+    }
+}
