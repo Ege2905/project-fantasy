@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5cbeab94deb86c4d823e964dca09ac6, type: 3}
+  m_Name: FadeMaterials
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectFantasy.World.FadeMaterialLibrary
+  opaque:
+  - {fileID: 2100000, guid: 3af586bce6c8fa04a8ea403c8f0b5ec8, type: 2}
+  - {fileID: 2100000, guid: ad1d4fcb54d5a264292502bfc9f8866d, type: 2}
+  - {fileID: 2100000, guid: dbc9be8a5cad04841bc1f5c10227499b, type: 2}
+  - {fileID: 2100000, guid: 60386273708b2c4409c4b82918a95c14, type: 2}
+  - {fileID: 2100000, guid: ad825bd485e7a6c479e116d696085230, type: 2}
+  - {fileID: 2100000, guid: f73a30ba4fce0c94489bfd814beee84a, type: 2}
+  - {fileID: 2100000, guid: 77538bf2fe524604393136a1ef714b48, type: 2}
+  - {fileID: 2100000, guid: c29e878b6a097b9469c3c343faa7d9b7, type: 2}
+  - {fileID: 2100000, guid: e8f4011985b204b47a0a9b150b4471f9, type: 2}
+  faded:
+  - {fileID: 2100000, guid: 90ea781bb1acbed48898ada6e15c75be, type: 2}
+  - {fileID: 2100000, guid: 0d188aab38d178249ad7fa8686e1d1d7, type: 2}
+  - {fileID: 2100000, guid: d6616bcb88ed1ac42ad0477c5bec5bdb, type: 2}
+  - {fileID: 2100000, guid: 11b493f728693024a9b0d0c486ff189b, type: 2}
+  - {fileID: 2100000, guid: 4f7d789043214c2449fa9e59deaed677, type: 2}
+  - {fileID: 2100000, guid: e1233538c676d974789975962536a1b1, type: 2}
+  - {fileID: 2100000, guid: f52c393b52b53c24eaf718cee4882b44, type: 2}
+  - {fileID: 2100000, guid: 92daea56ae2c3a245b47601116124c1d, type: 2}
+  - {fileID: 2100000, guid: 2a05b29a9253b40498e68eca826c7e66, type: 2}

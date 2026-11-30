@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using ProjectFantasy.Characters;
 using ProjectFantasy.World;
@@ -201,6 +201,7 @@ namespace ProjectFantasy.EditorTools
             root.transform.SetParent(parent, false);
             root.transform.localPosition = new Vector3(s.x, 0f, s.z);
             var building = root.AddComponent<Building>();
+            root.AddComponent<Occluder>();
 
             Material wallM = s.stone ? M("CastleStone") : M("Plaster");
             Material floorM = s.stone ? M("CastleStoneDark") : M("Timber");
@@ -411,15 +412,24 @@ namespace ProjectFantasy.EditorTools
             const float t = 2f, h = 7f;
             float w = r.x1 - r.x0, d = r.z1 - r.z0;
             var gate = new List<Opening> { new Opening(w / 2f, 6f, 0f, 5f) };
-            WallWithOpenings(walls, "Wall_S", new Vector3(r.x0, 0, r.z0 + t / 2f), Vector3.right, w, 0f, h, t, gate, stone);
-            WallWithOpenings(walls, "Wall_N", new Vector3(r.x0, 0, r.z1 - t / 2f), Vector3.right, w, 0f, h, t, new List<Opening>(), stone);
-            WallWithOpenings(walls, "Wall_W", new Vector3(r.x0 + t / 2f, 0, r.z0 + t), Vector3.forward, d - 2 * t, 0f, h, t, new List<Opening>(), stone);
-            WallWithOpenings(walls, "Wall_E", new Vector3(r.x1 - t / 2f, 0, r.z0 + t), Vector3.forward, d - 2 * t, 0f, h, t, new List<Opening>(), stone);
 
-            Merlons(walls, new Vector3(r.x0, h, r.z0 + 0.3f), Vector3.right, w, 0.6f, stone);
-            Merlons(walls, new Vector3(r.x0, h, r.z1 - 0.3f), Vector3.right, w, 0.6f, stone);
-            Merlons(walls, new Vector3(r.x0 + 0.3f, h, r.z0), Vector3.forward, d, 0.6f, stone);
-            Merlons(walls, new Vector3(r.x1 - 0.3f, h, r.z0), Vector3.forward, d, 0.6f, stone);
+            // Each side is its own occluder, so only the side between camera and player fades.
+            Transform Side(string name) { var s = Child(walls, name); s.gameObject.AddComponent<Occluder>(); return s; }
+            var south = Side("South");
+            var north = Side("North");
+            var west = Side("West");
+            var east = Side("East");
+
+            WallWithOpenings(south, "Wall_S", new Vector3(r.x0, 0, r.z0 + t / 2f), Vector3.right, w, 0f, h, t, gate, stone);
+            WallWithOpenings(north, "Wall_N", new Vector3(r.x0, 0, r.z1 - t / 2f), Vector3.right, w, 0f, h, t, new List<Opening>(), stone);
+            WallWithOpenings(west, "Wall_W", new Vector3(r.x0 + t / 2f, 0, r.z0 + t), Vector3.forward, d - 2 * t, 0f, h, t, new List<Opening>(), stone);
+            WallWithOpenings(east, "Wall_E", new Vector3(r.x1 - t / 2f, 0, r.z0 + t), Vector3.forward, d - 2 * t, 0f, h, t, new List<Opening>(), stone);
+
+            Merlons(south, new Vector3(r.x0, h, r.z0 + 0.3f), Vector3.right, w, 0.6f, stone);
+            Merlons(north, new Vector3(r.x0, h, r.z1 - 0.3f), Vector3.right, w, 0.6f, stone);
+            Merlons(west, new Vector3(r.x0 + 0.3f, h, r.z0), Vector3.forward, d, 0.6f, stone);
+            Merlons(east, new Vector3(r.x1 - 0.3f, h, r.z0), Vector3.forward, d, 0.6f, stone);
+            walls = south; // gate banners below belong to the south side
 
             var towers = Child(castle, "Towers");
             var corners = new[] { new Vector2(r.x0, r.z0), new Vector2(r.x1, r.z0), new Vector2(r.x0, r.z1), new Vector2(r.x1, r.z1) };
@@ -427,6 +437,7 @@ namespace ProjectFantasy.EditorTools
             foreach (var c in corners)
             {
                 var tower = Child(towers, "Tower_" + i++);
+                tower.gameObject.AddComponent<Occluder>();
                 Box(tower, "Body", new Vector3(c.x, 5f, c.y), new Vector3(8f, 10f, 8f), stone);
                 Merlons(tower, new Vector3(c.x - 4f, 10f, c.y - 3.7f), Vector3.right, 8f, 0.6f, stone);
                 Merlons(tower, new Vector3(c.x - 4f, 10f, c.y + 3.7f), Vector3.right, 8f, 0.6f, stone);
@@ -475,6 +486,7 @@ namespace ProjectFantasy.EditorTools
                 float s = Rand(0.8f, 1.3f);
                 var tree = Child(trees, "Tree_" + placed);
                 tree.localPosition = new Vector3(x, 0, z);
+                tree.gameObject.AddComponent<Occluder>();
                 Cylinder(tree, "Trunk", new Vector3(0, 1.6f * s, 0), new Vector3(0.55f * s, 1.6f * s, 0.55f * s), M("Bark"));
                 Sphere(tree, "Canopy", new Vector3(0, 4.2f * s, 0), new Vector3(3.4f * s, 3.0f * s, 3.4f * s), M("Foliage"));
                 Sphere(tree, "Canopy_Top", new Vector3(0.3f * s, 5.6f * s, -0.2f * s), new Vector3(2.2f * s, 2.0f * s, 2.2f * s), M("Foliage"));
@@ -537,6 +549,7 @@ namespace ProjectFantasy.EditorTools
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camGo.AddComponent<HD2DCameraFollow>();
+            camGo.AddComponent<OcclusionFader>();
 
             var volGo = new GameObject("HD2D Global Volume");
             var vol = volGo.AddComponent<Volume>();
@@ -626,6 +639,60 @@ namespace ProjectFantasy.EditorTools
             Add("Bark", Palette.Bark);
             Add("CharacterPrimary", Palette.CharacterPrimary, 0.3f);
             Add("Accent", Palette.Accent, 0.3f);
+            BuildFadeLibrary();
+        }
+
+        // Transparent twin of every palette material, collected in Resources/FadeMaterials.asset.
+        static void BuildFadeLibrary()
+        {
+            const string fadedDir = MatDir + "/Faded";
+            const string libPath = "Assets/Resources/" + FadeMaterialLibrary.ResourcePath + ".asset";
+            if (!AssetDatabase.IsValidFolder(fadedDir)) AssetDatabase.CreateFolder(MatDir, "Faded");
+            if (!AssetDatabase.IsValidFolder("Assets/Resources")) AssetDatabase.CreateFolder("Assets", "Resources");
+
+            var lib = AssetDatabase.LoadAssetAtPath<FadeMaterialLibrary>(libPath);
+            if (lib == null)
+            {
+                lib = ScriptableObject.CreateInstance<FadeMaterialLibrary>();
+                AssetDatabase.CreateAsset(lib, libPath);
+            }
+            lib.opaque.Clear();
+            lib.faded.Clear();
+
+            foreach (var kv in mats)
+            {
+                if (kv.Key == "Meadow" || kv.Key == "Cobble" || kv.Key == "Earth") continue; // ground never fades
+                string path = $"{fadedDir}/M_{kv.Key}_Faded.mat";
+                var f = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (f == null)
+                {
+                    f = new Material(kv.Value);
+                    AssetDatabase.CreateAsset(f, path);
+                }
+                f.CopyPropertiesFromMaterial(kv.Value);
+                // URP Lit, transparent with alpha blending; depth write keeps each piece's own
+                // faces sorted so a faded house reads as one ghosted shape.
+                f.SetFloat("_Surface", 1f);
+                f.SetFloat("_Blend", 0f);
+                f.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                f.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                f.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+                f.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                f.SetFloat("_ZWrite", 1f);
+                f.SetOverrideTag("RenderType", "Transparent");
+                f.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                f.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+                f.DisableKeyword("_ALPHATEST_ON");
+                f.renderQueue = (int)RenderQueue.Transparent;
+                var c = kv.Value.color;
+                c.a = 0.28f;
+                f.color = c;
+                EditorUtility.SetDirty(f);
+                lib.opaque.Add(kv.Value);
+                lib.faded.Add(f);
+            }
+            EditorUtility.SetDirty(lib);
+            AssetDatabase.SaveAssets();
         }
 
         static void Add(string key, Color color, float smoothness = 0.1f)
