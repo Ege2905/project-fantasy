@@ -35,7 +35,12 @@ namespace ProjectFantasy
         public static readonly Color SunLight = Hex("#FFE4C2");
 
         // Characters and highlights
-        public static readonly Color CharacterPrimary = Hex("#3E6FB0");
+        public static readonly Color CharacterPrimary = Hex("#3E6FB0");   // tunic
+        public static readonly Color CharacterSecondary = Hex("#2F4A73"); // trousers
+        public static readonly Color Skin = Hex("#E8B88A");
+        public static readonly Color Hair = Hex("#6B3E26");
+        public static readonly Color Leather = Hex("#5A3F2A");            // boots
+        public static readonly Color Outline = Hex("#2A2233");            // pixel-art outline
         public static readonly Color Accent = Hex("#F2C14E");
 
         static Color Hex(string hex)

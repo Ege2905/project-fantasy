@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using ProjectFantasy.DebugTools;
+using ProjectFantasy.Characters;
 using ProjectFantasy.World;
 using Unity.AI.Navigation;
 using UnityEditor;
@@ -128,7 +128,7 @@ namespace ProjectFantasy.EditorTools
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
 
-            SpawnDebugWalker(new Vector3(0f, 1.0f, -34f));
+            SpawnPlayer(new Vector3(0f, 0.1f, -34f));
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             int navTriangles = BakeNavMesh(surface);
@@ -359,13 +359,14 @@ namespace ProjectFantasy.EditorTools
             var north = Box(roof, "Roof_N", new Vector3(0, centerY, half / 2f), new Vector3(s.w + 0.8f, 0.25f, slabLen), M("RoofTerracotta"));
             north.transform.localRotation = Quaternion.Euler(angle, 0, 0);
 
-            // Stepped gable ends.
+            // Stepped gable ends; each tier is as wide as the roof at its top, so none pokes through.
+            const int tiers = 4;
             float gableH = hd * tan;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < tiers - 1; i++)
             {
-                float h = gableH / 3f;
+                float h = gableH / tiers;
                 float y = top + h * (i + 0.5f);
-                float width = s.d * (1f - (i + 0.5f) / 3f);
+                float width = s.d * (1f - (i + 1f) / tiers);
                 Box(roof, "Gable_W_" + i, new Vector3(-s.w / 2f + WallT / 2f, y, 0), new Vector3(WallT, h, width), wallM);
                 Box(roof, "Gable_E_" + i, new Vector3(s.w / 2f - WallT / 2f, y, 0), new Vector3(WallT, h, width), wallM);
             }
@@ -544,35 +545,54 @@ namespace ProjectFantasy.EditorTools
             vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
         }
 
-        static void SpawnDebugWalker(Vector3 position)
+        // The local player: CharacterController movement plus the HD-2D pixel-art billboard.
+        static void SpawnPlayer(Vector3 feet)
         {
-            var walker = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            walker.name = "Player_DebugWalker";
-            walker.tag = "Player";
-            walker.transform.position = position;
-            Object.DestroyImmediate(walker.GetComponent<Collider>());
-            walker.GetComponent<Renderer>().sharedMaterial = M("CharacterPrimary");
-            var cc = walker.AddComponent<CharacterController>();
+            var heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
+            if (heroMat == null)
+            {
+                HeroSpriteGenerator.Generate();
+                heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
+            }
+
+            var player = new GameObject("Player") { tag = "Player" };
+            player.transform.position = feet;
+            var cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f;
             cc.radius = 0.35f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
             cc.stepOffset = 0.35f;
-            cc.center = Vector3.zero;
-            walker.transform.localScale = new Vector3(0.7f, 0.9f, 0.7f);
-            walker.AddComponent<DebugWalker>();
-            walker.AddComponent<ViewTarget>();
+            cc.slopeLimit = 50f;
+            cc.skinWidth = 0.04f;
+            var character = player.AddComponent<PlayerCharacter>();
+            player.AddComponent<ViewTarget>();
 
-            var hat = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            hat.name = "Hat";
-            Object.DestroyImmediate(hat.GetComponent<Collider>());
-            hat.transform.SetParent(walker.transform, false);
-            hat.transform.localPosition = new Vector3(0, 1.05f, 0.15f);
-            hat.transform.localScale = new Vector3(0.9f, 0.18f, 0.9f);
-            hat.GetComponent<Renderer>().sharedMaterial = M("Accent");
+            // Keeps trigger events (pickups, zones) working whatever steers the character.
+            var body = player.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            var trigger = player.AddComponent<SphereCollider>();
+            trigger.isTrigger = true;
+            trigger.radius = 0.5f;
+            trigger.center = new Vector3(0f, 0.9f, 0f);
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Sprite";
+            Object.DestroyImmediate(quad.GetComponent<Collider>());
+            quad.transform.SetParent(player.transform, false);
+            var renderer = quad.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = heroMat;
+            renderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+            renderer.receiveShadows = true;
+
+            var view = player.AddComponent<PlayerSpriteView>();
+            view.character = character;
+            view.quad = renderer;
 
             var cam = Object.FindAnyObjectByType<HD2DCameraFollow>();
             if (cam != null)
             {
-                cam.transform.position = position + cam.offset;
+                cam.transform.position = feet + Vector3.up * cam.focusHeight + cam.offset;
                 cam.transform.rotation = Quaternion.Euler(cam.pitch, 0, 0);
             }
         }

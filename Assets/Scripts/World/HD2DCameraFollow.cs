@@ -10,16 +10,20 @@ namespace ProjectFantasy.World
         public Vector3 offset = new Vector3(0f, 11f, -14f);
         [Range(10f, 80f)] public float pitch = 38f;
         public float smoothTime = 0.12f;
+        [Tooltip("Height above the target's pivot (feet) that sits in the frame center.")]
+        public float focusHeight = 0.9f;
 
         Vector3 velocity;
 
         void Start() => SnapToTarget();
 
+        Vector3 Goal(Transform target) => target.position + Vector3.up * focusHeight + offset;
+
         void LateUpdate()
         {
             var target = ViewTarget.Current;
             if (target == null) return;
-            transform.position = Vector3.SmoothDamp(transform.position, target.position + offset, ref velocity, smoothTime);
+            transform.position = Vector3.SmoothDamp(transform.position, Goal(target), ref velocity, smoothTime);
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
         }
 
@@ -27,7 +31,7 @@ namespace ProjectFantasy.World
         {
             var target = ViewTarget.Current;
             if (target == null) return;
-            transform.position = target.position + offset;
+            transform.position = Goal(target);
             transform.rotation = Quaternion.Euler(pitch, 0f, 0f);
             velocity = Vector3.zero;
         }
