@@ -209,6 +209,42 @@ namespace ProjectFantasy.Combat
             }
         }
 
+        public bool HasAmmoFor(int slot) => slots[slot] != null && HasAmmo(slots[slot], slot);
+
+        // Anything left to shoot with this weapon, loaded or in reserve.
+        public bool HasAnyAmmo(int slot)
+        {
+            var w = slots[slot];
+            if (w == null) return false;
+            if (w.ammo == AmmoType.None || w.ammo == AmmoType.Mana) return true;
+            return loaded[slot] > 0 || Reserve(w) > 0;
+        }
+
+        // Empty hands and pockets (respawn).
+        public void ResetLoadout()
+        {
+            for (int i = 0; i < SlotCount; i++) { slots[i] = null; loaded[i] = 0; }
+            selected = 0;
+            arrows = bullets = 0;
+            mana = maxMana;
+            CancelReload();
+            Changed?.Invoke();
+        }
+
+        // Spills weapons and ammo on the ground (on defeat).
+        public void DropAll(Vector3 at)
+        {
+            for (int i = 0; i < SlotCount; i++)
+            {
+                if (slots[i] == null) continue;
+                var offset = Quaternion.Euler(0f, i * 120f, 0f) * Vector3.forward * 0.9f;
+                Pickup.Drop(slots[i], loaded[i], at + offset);
+            }
+            if (arrows > 0) Pickup.DropItem(PickupKind.Arrows, arrows, at + new Vector3(0.5f, 0f, -0.5f));
+            if (bullets > 0) Pickup.DropItem(PickupKind.Bullets, bullets, at + new Vector3(-0.5f, 0f, -0.5f));
+            ResetLoadout();
+        }
+
         bool HasAmmo(WeaponData w, int slot)
         {
             if (w.magazineSize > 0) return loaded[slot] >= w.ammoPerShot;

@@ -167,9 +167,10 @@ namespace ProjectFantasy.Characters
 
         public void Teleport(Vector3 feetPosition)
         {
+            bool wasEnabled = controller.enabled; // a defeated body keeps its controller off
             controller.enabled = false;
             transform.position = feetPosition;
-            controller.enabled = true;
+            controller.enabled = wasEnabled;
             horizontal = Vector3.zero;
             vertical = 0f;
         }

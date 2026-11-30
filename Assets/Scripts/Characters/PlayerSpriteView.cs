@@ -69,6 +69,18 @@ namespace ProjectFantasy.Characters
         {
             if (character == null || quad == null) return;
 
+            // Defeated (movement switched off): lie flat on the ground.
+            if (!character.enabled)
+            {
+                SetFrame(IdleCol, (int)Facing.Down);
+                var flat = Quaternion.Euler(90f, 0f, 0f);
+                var qt = quad.transform;
+                qt.rotation = flat;
+                qt.localScale = new Vector3(width, height, 1f);
+                qt.position = character.transform.position + Vector3.up * 0.06f + flat * (Vector3.up * (height * 0.5f));
+                return;
+            }
+
             // Frame selection.
             int col;
             if (!character.IsGrounded && Mathf.Abs(character.Velocity.y) > 0.5f)

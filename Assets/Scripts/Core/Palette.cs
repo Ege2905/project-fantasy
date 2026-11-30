@@ -41,6 +41,13 @@ namespace ProjectFantasy
         public static readonly Color Hair = Hex("#6B3E26");
         public static readonly Color Leather = Hex("#5A3F2A");            // boots
         public static readonly Color Outline = Hex("#2A2233");            // pixel-art outline
+
+        // Cosmetic outfit variants (bots and later skins)
+        public static readonly Color TunicRed = Hex("#A8443A");
+        public static readonly Color TunicGreen = Hex("#4E7A3A");
+        public static readonly Color TunicPurple = Hex("#6E4FA0");
+        public static readonly Color HairBlond = Hex("#C9A050");
+        public static readonly Color HairBlack = Hex("#2E2630");
         public static readonly Color Accent = Hex("#F2C14E");
 
         // Combat and loot

@@ -21,11 +21,80 @@ namespace ProjectFantasy.UI
         readonly TextMeshProUGUI[] slotNames = new TextMeshProUGUI[PlayerCombat.SlotCount];
         Health health;
 
+        TextMeshProUGUI aliveText, bannerText, bannerSub;
+        GameObject bannerGroup;
+        readonly System.Collections.Generic.List<(string text, float time)> feed = new System.Collections.Generic.List<(string, float)>();
+        TextMeshProUGUI feedText;
+        Combatant local;
+        bool matchWon;
+
         void Start()
         {
-            if (player == null) player = FindAnyObjectByType<PlayerCombat>();
-            if (player != null) health = player.GetComponent<Health>();
+            if (player == null)
+                foreach (var c in FindObjectsByType<PlayerCombat>())
+                    if (c.GetComponent<ProjectFantasy.World.ViewTarget>() != null) player = c;
+            if (player != null)
+            {
+                health = player.GetComponent<Health>();
+                local = player.GetComponent<Combatant>();
+            }
             Build();
+            BuildMatchInfo();
+        }
+
+        void OnEnable() => Combatant.Killed += OnKilled;
+        void OnDisable() => Combatant.Killed -= OnKilled;
+
+        void OnKilled(Combatant killer, Combatant victim, string weapon)
+        {
+            string k = killer != null ? killer.displayName : "Die Welt";
+            feed.Add(($"{k}  »  {victim.displayName}  ({weapon})", Time.time)); // » is in the default font, → is not
+            if (feed.Count > 5) feed.RemoveAt(0);
+        }
+
+        void BuildMatchInfo()
+        {
+            var alive = Panel(root, "Alive", new Vector2(1, 1), new Vector2(-32 - 220, -32 - 64), new Vector2(220, 64));
+            aliveText = Text(alive, "Text", "", new Vector2(12, 8), new Vector2(196, 48), 30, Palette.Accent, TextAlignmentOptions.Center);
+
+            var feedRt = Rect(root, "KillFeed", new Vector2(1, 1), new Vector2(-32 - 560, -32 - 64 - 16 - 190), new Vector2(560, 190));
+            feedText = Text(feedRt, "Text", "", Vector2.zero, new Vector2(560, 190), 22, Palette.Plaster, TextAlignmentOptions.TopRight);
+            feedText.textWrappingMode = TextWrappingModes.Normal;
+
+            bannerGroup = Panel(root, "Banner", new Vector2(0.5f, 0.5f), new Vector2(-330, 90), new Vector2(660, 150)).gameObject;
+            bannerText = Text((RectTransform)bannerGroup.transform, "Title", "", new Vector2(10, 62), new Vector2(640, 76), 60, Palette.Accent, TextAlignmentOptions.Center);
+            bannerSub = Text((RectTransform)bannerGroup.transform, "Sub", "", new Vector2(10, 14), new Vector2(640, 44), 26, Palette.Plaster, TextAlignmentOptions.Center);
+            bannerGroup.SetActive(false);
+        }
+
+        void UpdateMatchInfo()
+        {
+            int alive = Combatant.AliveCount;
+            aliveText.text = "Übrig  " + alive;
+
+            var sb = new System.Text.StringBuilder();
+            for (int i = feed.Count - 1; i >= 0; i--)
+                if (Time.time - feed[i].time < 8f) sb.AppendLine(feed[i].text);
+            feedText.text = sb.ToString();
+
+            if (local == null) return;
+            if (!local.IsAlive)
+            {
+                bannerGroup.SetActive(true);
+                bannerText.text = "Besiegt";
+                bannerText.color = Palette.Life;
+                float left = Mathf.Max(0f, local.respawnDelay - (Time.time - local.DefeatedAt));
+                bannerSub.text = $"Platz {local.Placement}   ·   {local.Kills} Besiegte" + (local.respawnAfterDefeat ? $"   ·   zurück in {Mathf.CeilToInt(left)}" : "");
+            }
+            else if (alive == 1 && Combatant.All.Count > 1 || matchWon)
+            {
+                matchWon = true;
+                bannerGroup.SetActive(true);
+                bannerText.text = "Sieg!";
+                bannerText.color = Palette.Accent;
+                bannerSub.text = $"Platz 1   ·   {local.Kills} Besiegte";
+            }
+            else bannerGroup.SetActive(false);
         }
 
         // ---------- Build ----------
@@ -155,6 +224,7 @@ namespace ProjectFantasy.UI
         void LateUpdate()
         {
             if (player == null || root == null) return;
+            UpdateMatchInfo();
 
             if (health != null)
             {

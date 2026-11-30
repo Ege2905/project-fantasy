@@ -123,7 +123,17 @@ namespace ProjectFantasy.Combat
             }
         }
 
-        // Runtime drop (swapping a weapon out, a defeated player's loot later).
+        public static Pickup DropItem(PickupKind kind, int amount, Vector3 position)
+        {
+            var go = new GameObject("Pickup_" + kind);
+            go.transform.position = position;
+            var p = go.AddComponent<Pickup>();
+            p.kind = kind;
+            p.amount = amount;
+            return p;
+        }
+
+        // Runtime drop (swapping a weapon out, a defeated fighter's loot).
         public static Pickup Drop(WeaponData weapon, int loaded, Vector3 position)
         {
             var go = new GameObject("Pickup_" + weapon.displayName);

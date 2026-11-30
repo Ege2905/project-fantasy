@@ -41,16 +41,40 @@ namespace ProjectFantasy.EditorTools
         static Color32[] px;
         static int sheetW, ox, oy;
 
+        // Cosmetic outfits: same body and animation, different colors. "" is the player's hero.
+        public static readonly string[] SkinSuffixes = { "", "_Red", "_Green", "_Purple" };
+
+        public static string SheetPathFor(string suffix) => $"Assets/Art/Characters/Hero_Sheet{suffix}.png";
+        public static string MaterialPathFor(string suffix) => $"Assets/Art/Characters/M_Hero{suffix}.mat";
+
         [MenuItem("Project Fantasy/Generate Hero Sprite")]
         static void Menu() => Debug.Log(Generate());
 
         public static string Generate()
         {
-            cTunic = Palette.CharacterPrimary;
-            cTunicDark = Color.Lerp(Palette.CharacterPrimary, Palette.Outline, 0.3f);
-            cTrousers = Palette.CharacterSecondary;
+            var log = new System.Text.StringBuilder();
+            foreach (var suffix in SkinSuffixes)
+            {
+                Color tunic, trousers, hair;
+                switch (suffix)
+                {
+                    case "_Red": tunic = Palette.TunicRed; trousers = Palette.Leather; hair = Palette.HairBlack; break;
+                    case "_Green": tunic = Palette.TunicGreen; trousers = Palette.CharacterSecondary; hair = Palette.HairBlond; break;
+                    case "_Purple": tunic = Palette.TunicPurple; trousers = Palette.Outline; hair = Palette.Hair; break;
+                    default: tunic = Palette.CharacterPrimary; trousers = Palette.CharacterSecondary; hair = Palette.Hair; break;
+                }
+                log.AppendLine(GenerateSkin(SheetPathFor(suffix), MaterialPathFor(suffix), tunic, trousers, hair));
+            }
+            return log.ToString();
+        }
+
+        static string GenerateSkin(string SheetPath, string MaterialPath, Color tunic, Color trousers, Color hair)
+        {
+            cTunic = tunic;
+            cTunicDark = Color.Lerp(tunic, Palette.Outline, 0.3f);
+            cTrousers = trousers;
             cSkin = Palette.Skin;
-            cHair = Palette.Hair;
+            cHair = hair;
             cBoots = Palette.Leather;
             cBelt = Palette.Accent;
             cOutline = Palette.Outline;

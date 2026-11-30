@@ -163,15 +163,38 @@ namespace ProjectFantasy.EditorTools
             p.GetComponent<Renderer>().sharedMaterial = m;
         }
 
-        public static void EquipPlayer(GameObject player)
+        // One random weapon with matching ammo on every ground floor, a potion or armor upstairs,
+        // so 16 fighters find enough to arm themselves.
+        public static void PlaceBuildingLoot(Transform parent, System.Collections.Generic.List<(Vector3 ground, Vector3? upper)> buildings)
         {
-            var health = player.AddComponent<Health>();
-            health.maxHealth = 100f;
-            health.maxArmor = 100f;
-            var fb = player.AddComponent<HitFeedback>();
-            fb.numberHeight = 2.2f;
-            fb.cameraShakeOnHit = 0.25f;
-            player.AddComponent<PlayerCombat>();
+            var loot = new GameObject("BuildingLoot").transform;
+            loot.SetParent(parent, false);
+            var rng = new System.Random(42);
+            var weapons = new[] { Sword, Bow, FireSpell, Musket };
+            foreach (var b in buildings)
+            {
+                var w = weapons[rng.Next(weapons.Length)];
+                Item(loot, PickupKind.Weapon, 0, b.ground + new Vector3(-0.8f, 0f, 0f), w);
+                if (w.ammo == AmmoType.Arrows) Item(loot, PickupKind.Arrows, 15, b.ground + new Vector3(0.8f, 0f, 0f));
+                else if (w.ammo == AmmoType.Bullets) Item(loot, PickupKind.Bullets, 5, b.ground + new Vector3(0.8f, 0f, 0f));
+                if (b.upper.HasValue)
+                    Item(loot, rng.Next(2) == 0 ? PickupKind.HealthPotion : PickupKind.Armor, 50, b.upper.Value);
+            }
+        }
+
+        public static void CreateBotSpawner(int count)
+        {
+            var go = new GameObject("BotSpawner");
+            var spawner = go.AddComponent<BotSpawner>();
+            spawner.botCount = count;
+            var skins = new System.Collections.Generic.List<Material>();
+            foreach (var suffix in HeroSpriteGenerator.SkinSuffixes)
+            {
+                if (suffix == "") continue; // the hero's own outfit stays the player's
+                var m = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPathFor(suffix));
+                if (m != null) skins.Add(m);
+            }
+            spawner.skins = skins.ToArray();
         }
 
         public static void CreateHud()

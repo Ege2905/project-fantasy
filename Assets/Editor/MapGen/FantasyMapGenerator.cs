@@ -130,13 +130,16 @@ namespace ProjectFantasy.EditorTools
             surface.collectObjects = CollectObjects.Children;
             surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
 
-            var player = SpawnPlayer(new Vector3(0f, 0.1f, -34f));
+            SpawnPlayer(new Vector3(0f, 0.1f, -34f));
 
-            // Combat: weapons on the player, loot, training dummies, HUD (outside the NavMesh root).
-            CombatSetup.EquipPlayer(player);
+            // Combat: loot, training dummies, bots, HUD (outside the NavMesh root).
             var gameplay = new GameObject("Gameplay").transform;
             CombatSetup.PlaceLoot(gameplay);
+            CombatSetup.PlaceBuildingLoot(gameplay, specs.Select(s => (
+                new Vector3(s.x, BaseY(s, 0) + 0.05f, s.z - s.d * 0.2f),
+                s.floors > 1 ? new Vector3(s.x, StoreyH + 0.05f, s.z - s.d * 0.2f) : (Vector3?)null)).ToList());
             CombatSetup.PlaceDummies(gameplay, c => mats.Values.First(m => m.color == c));
+            CombatSetup.CreateBotSpawner(15);
             CombatSetup.CreateHud();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -566,50 +569,16 @@ namespace ProjectFantasy.EditorTools
             vol.priority = 1f;
             vol.sharedProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
         }
-
-        // The local player: CharacterController movement plus the HD-2D pixel-art billboard.
+        // The local player: same build as every bot (CombatantFactory), plus the camera target.
         static GameObject SpawnPlayer(Vector3 feet)
         {
-            var heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
+            var heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPathFor(""));
             if (heroMat == null)
             {
                 HeroSpriteGenerator.Generate();
-                heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
+                heroMat = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPathFor(""));
             }
-
-            var player = new GameObject("Player") { tag = "Player" };
-            player.transform.position = feet;
-            var cc = player.AddComponent<CharacterController>();
-            cc.height = 1.8f;
-            cc.radius = 0.35f;
-            cc.center = new Vector3(0f, 0.9f, 0f);
-            cc.stepOffset = 0.35f;
-            cc.slopeLimit = 50f;
-            cc.skinWidth = 0.04f;
-            var character = player.AddComponent<PlayerCharacter>();
-            player.AddComponent<ViewTarget>();
-
-            // Keeps trigger events (pickups, zones) working whatever steers the character.
-            var body = player.AddComponent<Rigidbody>();
-            body.isKinematic = true;
-            body.useGravity = false;
-            var trigger = player.AddComponent<SphereCollider>();
-            trigger.isTrigger = true;
-            trigger.radius = 0.5f;
-            trigger.center = new Vector3(0f, 0.9f, 0f);
-
-            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            quad.name = "Sprite";
-            Object.DestroyImmediate(quad.GetComponent<Collider>());
-            quad.transform.SetParent(player.transform, false);
-            var renderer = quad.GetComponent<MeshRenderer>();
-            renderer.sharedMaterial = heroMat;
-            renderer.shadowCastingMode = ShadowCastingMode.TwoSided;
-            renderer.receiveShadows = true;
-
-            var view = player.AddComponent<PlayerSpriteView>();
-            view.character = character;
-            view.quad = renderer;
+            var player = ProjectFantasy.Combat.CombatantFactory.Create("Du", feet, heroMat, true);
 
             var cam = Object.FindAnyObjectByType<HD2DCameraFollow>();
             if (cam != null)
