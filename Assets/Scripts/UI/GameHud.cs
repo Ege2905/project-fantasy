@@ -64,8 +64,17 @@ namespace ProjectFantasy.UI
             mapRect = Rect(panel, "Map", Vector2.zero, new Vector2(8, 8), new Vector2(MapPx, MapPx));
             mapRect.gameObject.AddComponent<RectMask2D>();
             Img(mapRect, "Ground", Vector2.zero, new Vector2(MapPx, MapPx), Palette.MeadowDark);
+            // Height tiers: the mountain gets lighter toward the plateau, the canyon darker toward its floor.
+            MapRect(-110, 10, 110, 150, Palette.Meadow);
+            MapRect(-85, 22, 85, 150, Color.Lerp(Palette.Meadow, Palette.SunLight, 0.15f));
+            MapRect(-62, 32, 62, 150, Color.Lerp(Palette.Meadow, Palette.SunLight, 0.3f));
+            MapRect(-45, 40, 45, 150, Color.Lerp(Palette.Meadow, Palette.SunLight, 0.45f));
+            MapRect(52, -150, 150, -34, Palette.Sand);
+            MapRect(58, -150, 150, -40, Color.Lerp(Palette.Sand, Palette.CanyonRock, 0.4f));
+            MapRect(64, -150, 150, -46, Palette.CanyonRock);
+            MapRect(79, -116, 121, -74, Palette.CastleStone);  // colosseum
             MapRect(-3, -150, 3, 47, Palette.Cobble);        // north-south road
-            MapRect(-150, -43, 150, -37, Palette.Cobble);    // east-west road
+            MapRect(-150, -43, 52, -37, Palette.Cobble);     // east-west road (ends at the canyon rim)
             MapRect(-15, -52, 15, -28, Palette.Cobble);      // market
             MapRect(-35, 45, 35, 105, Palette.CastleStone);  // castle
 
@@ -197,7 +206,7 @@ namespace ProjectFantasy.UI
                 bannerText.color = Palette.Life;
                 float left = Mathf.Max(0f, local.respawnDelay - (Time.time - local.DefeatedAt));
                 bannerSub.text = $"Platz {local.Placement}   ·   {local.Kills} Besiegte" +
-                                 (local.CanRespawn ? $"   ·   zurück in {Mathf.CeilToInt(left)}" : "   ·   Enter: neue Runde");
+                                 (local.CanRespawn ? $"   ·   zurück in {Mathf.CeilToInt(left)}" : "   ·   Enter: neue Runde   ·   Esc: Menü");
             }
             else if (alive == 1 && Combatant.All.Count > 1 || matchWon)
             {
@@ -205,9 +214,15 @@ namespace ProjectFantasy.UI
                 bannerGroup.SetActive(true);
                 bannerText.text = "Sieg!";
                 bannerText.color = Palette.Accent;
-                bannerSub.text = $"Platz 1   ·   {local.Kills} Besiegte   ·   Enter: neue Runde";
+                bannerSub.text = $"Platz 1   ·   {local.Kills} Besiegte   ·   Enter: neue Runde   ·   Esc: Menü";
             }
             else bannerGroup.SetActive(false);
+
+            // Esc / Select: back to the main menu at any time.
+            var kb = Keyboard.current;
+            var gp = Gamepad.current;
+            if ((kb != null && kb.escapeKey.wasPressedThisFrame) || (gp != null && gp.selectButton.wasPressedThisFrame))
+                UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
 
             // Round over (one or nobody left, or the player is out for good): Enter / Start reloads the map.
             if (alive <= 1 || (!local.IsAlive && !local.CanRespawn))

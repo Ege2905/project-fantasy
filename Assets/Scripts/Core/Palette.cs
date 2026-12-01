@@ -58,6 +58,19 @@ namespace ProjectFantasy
         public static readonly Color Straw = Hex("#D9B86A");      // training dummies
         public static readonly Color UiPanel = Hex("#1E1B2B");    // HUD backgrounds
 
+        // Terrain: mountain cliffs and the canyon
+        public static readonly Color Cliff = Hex("#7F7566");
+        public static readonly Color CliffDark = Hex("#5E5649");
+        public static readonly Color CanyonRock = Hex("#A8613F");
+        public static readonly Color CanyonRockDark = Hex("#7E4630");
+        public static readonly Color Sand = Hex("#CFAE7A");
+
+        // Character customization choices (index order is what the menu shows)
+        public static readonly Color[] SkinTones = { Hex("#F2C9A0"), Hex("#E0A97A"), Hex("#B97E52"), Hex("#7C5236") };
+        public static readonly Color[] HairColors = { Hex("#6B3E26"), Hex("#2E2630"), Hex("#C9A050"), Hex("#C9CCD6"), Hex("#A8443A"), Hex("#3E5A9A") };
+        public static readonly Color[] OutfitColors = { Hex("#3E6FB0"), Hex("#A8443A"), Hex("#4E7A3A"), Hex("#6E4FA0"), Hex("#E6D8BC"), Hex("#6B4A2F") };
+        public static readonly Color[] AccentColors = { Hex("#F2C14E"), Hex("#C9CFD6"), Hex("#D9534F"), Hex("#8F6BFF") };
+
         static Color Hex(string hex)
         {
             ColorUtility.TryParseHtmlString(hex, out var c);

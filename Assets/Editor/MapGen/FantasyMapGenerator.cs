@@ -14,7 +14,7 @@ namespace ProjectFantasy.EditorTools
 {
     // Builds the greybox prototype of the first fantasy map (village + castle) into its own scene.
     // Menu: Project Fantasy > Generate Fantasy Map (Prototype). Re-running replaces the scene.
-    public static class FantasyMapGenerator
+    public static partial class FantasyMapGenerator
     {
         public const string ScenePath = "Assets/Scenes/Map_Fantasy_Prototype.unity";
         const string MatDir = "Assets/Materials/Palette";
@@ -85,47 +85,66 @@ namespace ProjectFantasy.EditorTools
             var cellarHoles = cellarSpecs.Select(s => s.Footprint).Concat(cellarSpecs.Select(s => s.CellarFrontStrip)).ToList();
             var overlayHoles = footprints.Concat(cellarSpecs.Select(s => s.CellarFrontStrip)).ToList();
 
-            // Ground with holes where cellars go down.
-            var groundRoot = Child(map, "Ground");
-            SlabWithHoles(groundRoot, "Ground", new Rect2(-MapHalf, -MapHalf, MapHalf, MapHalf), 0f, 1f, cellarHoles, M("Meadow"));
+            // Terrain with tiers: mountain in the north, canyon in the south-east, a hill in the
+            // village; cellars dig into whatever level their building stands on.
+            terrainHoles.Clear();
+            foreach (var s in cellarSpecs)
+            {
+                float hy = (s.stone ? CastleY : TerrainHeight(s.x, s.z)) - StoreyH - 0.6f;
+                terrainHoles.Add((s.Footprint, hy));
+                terrainHoles.Add((s.CellarFrontStrip, hy));
+            }
+            BuildTerrain(Child(map, "Terrain"));
 
-            // Roads, market square, castle courtyard (thin overlays, cut around buildings).
+            // Roads and the market square on the village level (thin overlays, cut around buildings).
             var castleRect = new Rect2(-35f, 45f, 35f, 105f);
             var roads = new List<Rect2>
             {
                 new Rect2(-15f, -52f, 15f, -28f),        // market square
-                new Rect2(-3f, -28f, 3f, 47.5f),         // square -> through the castle gate
+                new Rect2(-3f, -28f, 3f, 4f),            // square -> foot of the mountain stairs
                 new Rect2(-MapHalf, -43f, -15f, -37f),   // west road
-                new Rect2(15f, -43f, MapHalf, -37f),     // east road
+                new Rect2(15f, -43f, 52f, -37f),         // east road to the canyon rim
+                new Rect2(44f, -53f, 52f, -28f),         // down to the west canyon stairs
+                new Rect2(52f, -33f, 103f, -28f),        // along the rim to the north canyon stairs
                 new Rect2(-3f, -MapHalf, 3f, -52f),      // south road
-                new Rect2(-33f, 47f, 33f, 103f),         // castle courtyard
             };
             var roadRoot = Child(map, "Roads");
             int ri = 0;
             foreach (var r in roads)
                 SlabWithHoles(roadRoot, "Cobble_" + ri++, r, 0.03f, 0.06f, overlayHoles, M("Cobble"));
+            var blockedForNature = BuildPathsAndStairs(Child(map, "Stairs"), roadRoot);
 
-            // Buildings.
+            // Buildings. The castle stands on the mountain plateau.
             var village = Child(map, "Village");
             var castle = Child(map, "Castle");
+            castle.localPosition = new Vector3(0f, CastleY, 0f);
             foreach (var s in specs)
                 BuildBuilding(s.stone ? castle : village, s);
 
+            var keep = specs.First(s => s.stone);
+            SlabWithHoles(castle, "Courtyard", new Rect2(-33f, 47f, 33f, 103f), 0.03f, 0.06f,
+                          new List<Rect2> { keep.Footprint, keep.CellarFrontStrip }, M("Cobble"));
             BuildCastleWalls(castle, castleRect);
             BuildMarketProps(village);
+
+            // The colosseum on the canyon floor, and distant peaks for the view from the plateau.
+            BuildColosseum(Child(map, "Colosseum"), ColosseumCenter);
+            BuildBackdrop(Child(map, "Backdrop"));
 
             // Nature.
             var blocked = overlayHoles.Select(f => f.Expanded(3f)).ToList();
             blocked.AddRange(roads.Select(r => r.Expanded(2f)));
+            blocked.AddRange(blockedForNature);
             blocked.Add(castleRect.Expanded(6f));
+            blocked.Add(Rect2.Centered(ColosseumCenter.x, ColosseumCenter.z, 56f, 56f));
             int trees = BuildNature(Child(map, "Nature"), blocked);
 
-            // Invisible map bounds.
+            // Invisible map bounds, tall enough for the canyon floor and the plateau.
             var bounds = Child(map, "MapBounds");
-            BoundsWall(bounds, "Bound_N", new Vector3(0, 15, MapHalf + 1), new Vector3(MapHalf * 2 + 4, 30, 2));
-            BoundsWall(bounds, "Bound_S", new Vector3(0, 15, -MapHalf - 1), new Vector3(MapHalf * 2 + 4, 30, 2));
-            BoundsWall(bounds, "Bound_E", new Vector3(MapHalf + 1, 15, 0), new Vector3(2, 30, MapHalf * 2 + 4));
-            BoundsWall(bounds, "Bound_W", new Vector3(-MapHalf - 1, 15, 0), new Vector3(2, 30, MapHalf * 2 + 4));
+            BoundsWall(bounds, "Bound_N", new Vector3(0, 10, MapHalf + 1), new Vector3(MapHalf * 2 + 4, 80, 2));
+            BoundsWall(bounds, "Bound_S", new Vector3(0, 10, -MapHalf - 1), new Vector3(MapHalf * 2 + 4, 80, 2));
+            BoundsWall(bounds, "Bound_E", new Vector3(MapHalf + 1, 10, 0), new Vector3(2, 80, MapHalf * 2 + 4));
+            BoundsWall(bounds, "Bound_W", new Vector3(-MapHalf - 1, 10, 0), new Vector3(2, 80, MapHalf * 2 + 4));
 
             // NavMesh surface for bots (baked separately).
             var surface = map.gameObject.AddComponent<NavMeshSurface>();
@@ -137,9 +156,11 @@ namespace ProjectFantasy.EditorTools
             // Combat: loot, training dummies, bots, HUD (outside the NavMesh root).
             var gameplay = new GameObject("Gameplay").transform;
             CombatSetup.PlaceLoot(gameplay);
+            float Ground(Spec s) => s.stone ? CastleY : TerrainHeight(s.x, s.z);
             CombatSetup.PlaceBuildingLoot(gameplay, specs.Select(s => (
-                new Vector3(s.x, BaseY(s, 0) + 0.05f, s.z - s.d * 0.2f),
-                s.floors > 1 ? new Vector3(s.x, StoreyH + 0.05f, s.z - s.d * 0.2f) : (Vector3?)null)).ToList());
+                new Vector3(s.x, Ground(s) + BaseY(s, 0) + 0.05f, s.z - s.d * 0.2f),
+                s.floors > 1 ? new Vector3(s.x, Ground(s) + StoreyH + 0.05f, s.z - s.d * 0.2f) : (Vector3?)null)).ToList());
+            CombatSetup.PlaceArenaLoot(gameplay, ColosseumCenter);
             CombatSetup.PlaceDummies(gameplay, key => mats[key]);
             CombatSetup.CreateBotSpawner(15);
             CombatSetup.CreateZone();
@@ -187,7 +208,7 @@ namespace ProjectFantasy.EditorTools
             // Outlying farms and hamlets.
             new Spec { name = "Farm_01_TwoStorey", x = 75, z = -20, w = 12, d = 9, floors = 2 },
             new Spec { name = "Farm_02", x = 95, z = 30, w = 9, d = 8 },
-            new Spec { name = "Hamlet_01", x = -80, z = 10, w = 10, d = 8 },
+            new Spec { name = "Hamlet_01", x = -80, z = -5, w = 10, d = 8 },
             new Spec { name = "Hamlet_02_TwoStorey", x = -95, z = -30, w = 12, d = 9, floors = 2 },
             new Spec { name = "Hamlet_03", x = -70, z = -80, w = 9, d = 8 },
             new Spec { name = "South_01", x = 30, z = -110, w = 10, d = 8 },
@@ -215,7 +236,8 @@ namespace ProjectFantasy.EditorTools
         {
             var root = new GameObject(s.name);
             root.transform.SetParent(parent, false);
-            root.transform.localPosition = new Vector3(s.x, 0f, s.z);
+            // Castle buildings sit in the castle's own (raised) parent; everything else stands on the terrain.
+            root.transform.localPosition = new Vector3(s.x, s.stone ? 0f : TerrainHeight(s.x, s.z), s.z);
             var building = root.AddComponent<Building>();
             root.AddComponent<Occluder>();
 
@@ -492,29 +514,43 @@ namespace ProjectFantasy.EditorTools
             var trees = Child(parent, "Trees");
             var rocks = Child(parent, "Rocks");
             int placed = 0;
-            for (int attempt = 0; attempt < 2000 && placed < 280; attempt++)
+            for (int attempt = 0; attempt < 3000 && placed < 300; attempt++)
             {
                 float x = Rand(-MapHalf + 4, MapHalf - 4), z = Rand(-MapHalf + 4, MapHalf - 4);
                 if (blocked.Any(b => b.Contains(x, z))) continue;
-                bool forest = (z > 15f && Mathf.Abs(x) > 45f) || z < -125f || Mathf.Abs(x) > 125f;
-                if (rng.NextDouble() > (forest ? 0.9 : 0.25)) continue;
+                if (!FlatAround(x, z, 2.5f, out float y)) continue;   // not on a cliff edge
+                bool canyon = InCanyon(x, z);
+                bool forest = (z > 15f && Mathf.Abs(x) > 45f) || z < -125f || x < -125f || y >= 4f;
+                if (rng.NextDouble() > (canyon ? 0.08 : forest ? 0.9 : 0.25)) continue;
 
                 float s = Rand(0.8f, 1.3f);
                 var tree = Child(trees, "Tree_" + placed);
-                tree.localPosition = new Vector3(x, 0, z);
+                tree.localPosition = new Vector3(x, y, z);
                 tree.gameObject.AddComponent<Occluder>();
-                Cylinder(tree, "Trunk", new Vector3(0, 1.6f * s, 0), new Vector3(0.55f * s, 1.6f * s, 0.55f * s), M("Bark"));
-                Sphere(tree, "Canopy", new Vector3(0, 4.2f * s, 0), new Vector3(3.4f * s, 3.0f * s, 3.4f * s), M("Foliage"));
-                Sphere(tree, "Canopy_Top", new Vector3(0.3f * s, 5.6f * s, -0.2f * s), new Vector3(2.2f * s, 2.0f * s, 2.2f * s), M("Foliage"));
+                if (rng.NextDouble() < 0.45)
+                {
+                    // Slim cypress: a tall stack of foliage.
+                    Cylinder(tree, "Trunk", new Vector3(0, 0.8f * s, 0), new Vector3(0.45f * s, 0.8f * s, 0.45f * s), M("Bark"));
+                    Sphere(tree, "Canopy", new Vector3(0, 3.6f * s, 0), new Vector3(2.4f * s, 5.2f * s, 2.4f * s), M("Foliage"));
+                    Sphere(tree, "Canopy_Top", new Vector3(0, 6.2f * s, 0), new Vector3(1.4f * s, 2.6f * s, 1.4f * s), M("Foliage"));
+                }
+                else
+                {
+                    Cylinder(tree, "Trunk", new Vector3(0, 1.6f * s, 0), new Vector3(0.55f * s, 1.6f * s, 0.55f * s), M("Bark"));
+                    Sphere(tree, "Canopy", new Vector3(0, 4.2f * s, 0), new Vector3(3.4f * s, 3.0f * s, 3.4f * s), M("Foliage"));
+                    Sphere(tree, "Canopy_Top", new Vector3(0.3f * s, 5.6f * s, -0.2f * s), new Vector3(2.2f * s, 2.0f * s, 2.2f * s), M("Foliage"));
+                }
                 placed++;
             }
             int rockCount = 0;
-            for (int attempt = 0; attempt < 600 && rockCount < 50; attempt++)
+            for (int attempt = 0; attempt < 900 && rockCount < 80; attempt++)
             {
                 float x = Rand(-MapHalf + 4, MapHalf - 4), z = Rand(-MapHalf + 4, MapHalf - 4);
                 if (blocked.Any(b => b.Contains(x, z))) continue;
-                float s = Rand(0.6f, 1.8f);
-                var rock = Box(rocks, "Rock_" + rockCount++, new Vector3(x, 0.35f * s, z), new Vector3(1.4f * s, 0.9f * s, 1.1f * s), M("CastleStoneDark"));
+                if (!FlatAround(x, z, 1.5f, out float y)) continue;
+                float s = Rand(0.6f, InCanyon(x, z) ? 2.6f : 1.8f);
+                var rock = Box(rocks, "Rock_" + rockCount++, new Vector3(x, y + 0.35f * s, z), new Vector3(1.4f * s, 0.9f * s, 1.1f * s),
+                               InCanyon(x, z) ? M("CanyonRock") : M("Cliff"));
                 rock.transform.localRotation = Quaternion.Euler(Rand(-8, 8), Rand(0, 360), Rand(-8, 8));
             }
             return placed;
@@ -596,9 +632,10 @@ namespace ProjectFantasy.EditorTools
 
         static void AddToBuildSettings()
         {
-            var list = EditorBuildSettings.scenes.ToList();
-            if (list.Any(x => x.path == ScenePath)) return;
-            list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            // Main menu first (the game starts there), then the map; keep any other scenes after them.
+            var list = EditorBuildSettings.scenes.Where(x => x.path != ScenePath && x.path != MenuScenePath).ToList();
+            if (System.IO.File.Exists(ScenePath)) list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            if (System.IO.File.Exists(MenuScenePath)) list.Insert(0, new EditorBuildSettingsScene(MenuScenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
         }
 
@@ -625,6 +662,11 @@ namespace ProjectFantasy.EditorTools
             Add("Accent", Palette.Accent, 0.3f);
             Add("Straw", Palette.Straw);
             Add("Life", Palette.Life);
+            Add("Cliff", Palette.Cliff);
+            Add("CanyonRock", Palette.CanyonRock);
+            Add("Sand", Palette.Sand);
+            Add("Banner", Palette.TunicRed);
+            Add("BannerGreen", Palette.TunicGreen);
             BuildFadeLibrary();
         }
 

@@ -84,23 +84,24 @@ namespace ProjectFantasy.EditorTools
             Item(loot, PickupKind.Weapon, 0, new Vector3(2.5f, 0.05f, -32f), Sword);
             Item(loot, PickupKind.Weapon, 0, new Vector3(-9f, 0.05f, -30f), Bow);
             Item(loot, PickupKind.Weapon, 0, new Vector3(-38f, 0.1f, -60f), FireSpell);   // tavern ground floor
-            Item(loot, PickupKind.Weapon, 0, new Vector3(4f, 3.55f, 82f), Musket);        // keep upper floor
+            float c = FantasyMapGenerator.CastleY; // the castle stands on the mountain plateau
+            Item(loot, PickupKind.Weapon, 0, new Vector3(4f, c + 3.55f, 82f), Musket);    // keep upper floor
 
             Item(loot, PickupKind.Arrows, 15, new Vector3(-11f, 0.05f, -30f));
             Item(loot, PickupKind.Arrows, 15, new Vector3(23.2f, 0.05f, -35.5f));
             Item(loot, PickupKind.Arrows, 20, new Vector3(-44f, -3.45f, -60f));            // tavern cellar
-            Item(loot, PickupKind.Arrows, 15, new Vector3(-20f, 0.05f, 55f));
+            Item(loot, PickupKind.Arrows, 15, new Vector3(-20f, c + 0.05f, 55f));
 
-            Item(loot, PickupKind.Bullets, 5, new Vector3(-4f, 0.05f, 82f));             // keep ground floor
-            Item(loot, PickupKind.Bullets, 5, new Vector3(12f, 0.05f, 60f));
+            Item(loot, PickupKind.Bullets, 5, new Vector3(-4f, c + 0.05f, 82f));         // keep ground floor
+            Item(loot, PickupKind.Bullets, 5, new Vector3(12f, c + 0.05f, 60f));
             Item(loot, PickupKind.Bullets, 5, new Vector3(22f, 3.55f, -57f));            // house upper floor
 
             Item(loot, PickupKind.Armor, 50, new Vector3(6f, 0.05f, -46f));
-            Item(loot, PickupKind.Armor, 50, new Vector3(-5f, -3.45f, 82f));             // keep cellar
+            Item(loot, PickupKind.Armor, 50, new Vector3(-5f, c - 3.45f, 82f));          // keep cellar
             Item(loot, PickupKind.Armor, 50, new Vector3(-14f, 3.55f, -71f));            // house upper floor
 
             Item(loot, PickupKind.HealthPotion, 50, new Vector3(-6f, 0.05f, -46f));
-            Item(loot, PickupKind.HealthPotion, 50, new Vector3(-12f, 0.05f, 62f));
+            Item(loot, PickupKind.HealthPotion, 50, new Vector3(-12f, c + 0.05f, 62f));
             Item(loot, PickupKind.HealthPotion, 50, new Vector3(-40f, 3.55f, -60f));     // tavern upper floor
         }
 
@@ -124,10 +125,26 @@ namespace ProjectFantasy.EditorTools
             {
                 new Vector3(18f, 0f, -33f), new Vector3(21.5f, 0f, -33f), new Vector3(25f, 0f, -33f),
                 new Vector3(28.5f, 0f, -33f), new Vector3(32f, 0f, -33f),
-                new Vector3(-15f, 0f, 60f), new Vector3(-18.5f, 0f, 60f), new Vector3(-22f, 0f, 60f),
+                new Vector3(-15f, FantasyMapGenerator.CastleY, 60f), new Vector3(-18.5f, FantasyMapGenerator.CastleY, 60f),
+                new Vector3(-22f, FantasyMapGenerator.CastleY, 60f),
             };
             int i = 0;
             foreach (var s in spots) Dummy(root, "Dummy_" + i++, s, mat);
+        }
+
+        // The colosseum's prize: strong weapons and supplies on the arena floor.
+        public static void PlaceArenaLoot(Transform parent, Vector3 center)
+        {
+            var loot = new GameObject("ArenaLoot").transform;
+            loot.SetParent(parent, false);
+            Vector3 g = center + Vector3.up * 0.1f;
+            Item(loot, PickupKind.Weapon, 0, g + new Vector3(-5f, 0f, 0f), Musket);
+            Item(loot, PickupKind.Weapon, 0, g + new Vector3(5f, 0f, 0f), FireSpell);
+            Item(loot, PickupKind.Weapon, 0, g + new Vector3(0f, 0f, 5f), Bow);
+            Item(loot, PickupKind.Bullets, 8, g + new Vector3(-6.5f, 0f, -2f));
+            Item(loot, PickupKind.Arrows, 25, g + new Vector3(1.5f, 0f, 6.5f));
+            Item(loot, PickupKind.Armor, 50, g + new Vector3(0f, 0f, -5f));
+            Item(loot, PickupKind.HealthPotion, 50, g + new Vector3(3f, 0f, -6f));
         }
 
         static void Dummy(Transform parent, string name, Vector3 pos, System.Func<string, Material> mat)
@@ -187,14 +204,7 @@ namespace ProjectFantasy.EditorTools
             var go = new GameObject("BotSpawner");
             var spawner = go.AddComponent<BotSpawner>();
             spawner.botCount = count;
-            var skins = new System.Collections.Generic.List<Material>();
-            foreach (var suffix in HeroSpriteGenerator.SkinSuffixes)
-            {
-                if (suffix == "") continue; // the hero's own outfit stays the player's
-                var m = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPathFor(suffix));
-                if (m != null) skins.Add(m);
-            }
-            spawner.skins = skins.ToArray();
+            spawner.characterTemplate = AssetDatabase.LoadAssetAtPath<Material>(HeroSpriteGenerator.MaterialPath);
         }
 
         // The shrinking magic fog, with a translucent violet wall material authored as an asset

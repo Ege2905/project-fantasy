@@ -15,7 +15,9 @@ namespace ProjectFantasy.EditorTools
         // Distance from the follow camera to the character it frames (offset 0, 11, -14).
         static readonly float FocusDistance = new Vector2(11f, 14f).magnitude;
 
-        public static void ApplyPostProcessing(string profilePath)
+        public static void ApplyPostProcessing(string profilePath) => ApplyPostProcessing(profilePath, FocusDistance);
+
+        public static void ApplyPostProcessing(string profilePath, float focusDistance)
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
             if (profile == null)
@@ -37,7 +39,7 @@ namespace ProjectFantasy.EditorTools
             // world reads as a miniature diorama.
             var dof = Get<DepthOfField>(profile);
             Set(dof.mode, DepthOfFieldMode.Bokeh);
-            Set(dof.focusDistance, FocusDistance);
+            Set(dof.focusDistance, focusDistance);
             Set(dof.focalLength, 150f);
             Set(dof.aperture, 2.2f);
             Set(dof.bladeCount, 6);

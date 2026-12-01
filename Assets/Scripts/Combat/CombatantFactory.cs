@@ -10,7 +10,7 @@ namespace ProjectFantasy.Combat
     // placed in the scene) and at runtime (bots).
     public static class CombatantFactory
     {
-        public static GameObject Create(string name, Vector3 feet, Material skin, bool localPlayer)
+        public static GameObject Create(string name, Vector3 feet, Material skin, bool localPlayer, CharacterAppearance? appearance = null)
         {
             var go = new GameObject(name);
             if (localPlayer) go.tag = "Player";
@@ -47,6 +47,13 @@ namespace ProjectFantasy.Combat
             var view = go.AddComponent<PlayerSpriteView>();
             view.character = character;
             view.quad = renderer;
+
+            // Cosmetic look: the player's saved choice, or the one handed in (bots: random).
+            var look = go.AddComponent<CharacterLook>();
+            look.template = skin;
+            look.target = renderer;
+            look.useSavedAppearance = localPlayer;
+            look.appearance = appearance ?? CharacterAppearance.Default;
 
             var health = go.AddComponent<Health>();
             health.maxHealth = 100f;

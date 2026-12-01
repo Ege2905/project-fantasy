@@ -16,6 +16,7 @@ namespace ProjectFantasy.EditorTools
         public const float MetersPerTile = 2f;
 
         static Color32[] px;
+        static int texH = Size;
 
         public static string PathFor(string key) => $"{Dir}/T_{key}.png";
 
@@ -26,13 +27,19 @@ namespace ProjectFantasy.EditorTools
         {
             Directory.CreateDirectory(Dir);
             var made = new List<string>();
-            void Make(string key, System.Action draw)
+            void Make(string key, System.Action draw, int height = Size)
             {
-                px = new Color32[Size * Size];
+                texH = height;
+                px = new Color32[Size * height];
                 draw();
                 Save(key);
                 made.Add(key);
+                texH = Size;
             }
+            // Cliffs are 2 m wide and 4 m tall (64 x 128) so each 4 m terrace shows exactly one lip.
+            Make("Cliff", () => CliffFace(Palette.Cliff, Palette.CliffDark, 31), Size * 2);
+            Make("CanyonRock", () => CliffFace(Palette.CanyonRock, Palette.CanyonRockDark, 37), Size * 2);
+            Make("Sand", SandGround);
             Make("Meadow", Grass);
             Make("Cobble", Cobble);
             Make("Plaster", Plaster);
@@ -63,9 +70,10 @@ namespace ProjectFantasy.EditorTools
         static float Rand(int x, int y, int seed) => (Hash(x, y, seed) & 0xFFFF) / 65535f;
 
         static int Wrap(int v) => ((v % Size) + Size) % Size;
+        static int WrapY(int v) => ((v % texH) + texH) % texH;
 
-        static void Set(int x, int y, Color c) => px[Wrap(y) * Size + Wrap(x)] = c;
-        static Color Get(int x, int y) => px[Wrap(y) * Size + Wrap(x)];
+        static void Set(int x, int y, Color c) => px[WrapY(y) * Size + Wrap(x)] = c;
+        static Color Get(int x, int y) => px[WrapY(y) * Size + Wrap(x)];
 
         static Color Dark(Color c, float k) => Color.Lerp(c, Palette.Outline, k);
         static Color Light(Color c, float k) => Color.Lerp(c, Palette.SunLight, k);
@@ -110,7 +118,7 @@ namespace ProjectFantasy.EditorTools
 
         static void Save(string key)
         {
-            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            var tex = new Texture2D(Size, texH, TextureFormat.RGBA32, false);
             tex.SetPixels32(px);
             tex.Apply();
             string path = PathFor(key);
@@ -300,6 +308,60 @@ namespace ProjectFantasy.EditorTools
             {
                 int x = (int)(Rand(i, 0, 21) * Size), y = (int)(Rand(i, 1, 21) * Size);
                 Set(x, y, Palette.CastleStoneDark); Set(x + 1, y, Palette.CastleStone); Set(x, y - 1, Dark(Palette.Earth, 0.4f));
+            }
+        }
+
+        // Layered rock face. The terrain maps v = 0 to the top edge of every cliff, so the bottom rows
+        // of the image (y = 0..) are the overhanging grass lip, and strata run down the face from there.
+        static void CliffFace(Color rock, Color rockDark, int seed)
+        {
+            for (int y = 0; y < texH; y++)
+            {
+                int band = y / 10;
+                float bandShade = Rand(band, 0, seed);
+                for (int x = 0; x < Size; x++)
+                {
+                    Color c = Color.Lerp(rockDark, Light(rock, 0.08f), bandShade * 0.7f + Noise(x, y % Size, 8, seed + 1) * 0.3f);
+                    if (y % 10 == 0 || (y % 10 == 1 && Rand(x, band, seed + 2) < 0.4f)) c = Dark(rockDark, 0.3f);   // strata seams
+                    if (Wrap(x - (int)(Rand(band, 1, seed) * Size)) == 0 && y % 10 > 1) c = Dark(rockDark, 0.35f); // vertical crack
+                    if (Rand(x, y, seed + 3) < 0.05f) c = Light(c, 0.15f);
+                    if (y % 10 == 9) c = Light(c, 0.12f);
+                    Set(x, y, c);
+                }
+            }
+            // Grass lip with hanging tufts along the top of the cliff.
+            for (int x = 0; x < Size; x++)
+            {
+                int hang = 3 + (int)(Rand(x / 2, 0, seed + 4) * 4f);
+                for (int y = 0; y < hang; y++)
+                {
+                    Color g = y == 0 ? Light(Palette.Meadow, 0.2f) : y < 2 ? Palette.Meadow : Palette.MeadowDark;
+                    if (y == hang - 1) g = Dark(Palette.MeadowDark, 0.25f);
+                    Set(x, y, g);
+                }
+            }
+        }
+
+        static void SandGround()
+        {
+            for (int y = 0; y < Size; y++)
+                for (int x = 0; x < Size; x++)
+                {
+                    float n = Noise(x, y, 8, 40) * 0.6f + Noise(x, y, 16, 41) * 0.4f;
+                    Color c = n < 0.35f ? Dark(Palette.Sand, 0.12f) : n > 0.68f ? Light(Palette.Sand, 0.12f) : Palette.Sand;
+                    if (Rand(x, y, 42) < 0.04f) c = Dark(Palette.Sand, 0.25f);
+                    Set(x, y, c);
+                }
+            // Ripples and a few pebbles.
+            for (int i = 0; i < 6; i++)
+            {
+                int y0 = (int)(Rand(i, 0, 43) * Size), x0 = (int)(Rand(i, 1, 43) * Size);
+                for (int s = 0; s < 10; s++) Set(x0 + s, y0 + (s / 4) % 2, Dark(Palette.Sand, 0.18f));
+            }
+            for (int i = 0; i < 12; i++)
+            {
+                int x = (int)(Rand(i, 0, 44) * Size), y = (int)(Rand(i, 1, 44) * Size);
+                Set(x, y, Palette.CanyonRockDark); Set(x + 1, y, Palette.CanyonRock);
             }
         }
 

@@ -40,7 +40,7 @@ namespace ProjectFantasy.Combat
 
         [Header("Visuals")]
         public Material wallMaterial;
-        public float wallHeight = 40f;
+        public float wallHeight = 70f;
 
         public Vector2 Center { get; private set; }
         public float Radius { get; private set; }
@@ -86,7 +86,7 @@ namespace ProjectFantasy.Combat
             float r = NextRadius * 0.6f;
             Vector2 p = dir.sqrMagnitude > 0.01f ? c + dir.normalized * Mathf.Min(r, dir.magnitude) : c;
             var world = new Vector3(p.x, from.y, p.y);
-            return NavMesh.SamplePosition(world, out var hit, 8f, NavMesh.AllAreas) ? hit.position : new Vector3(c.x, 0f, c.y);
+            return NavMesh.SamplePosition(world, out var hit, 30f, NavMesh.AllAreas) ? hit.position : new Vector3(c.x, 0f, c.y);
         }
 
         static float Distance2D(Vector3 a, Vector2 b) => Vector2.Distance(new Vector2(a.x, a.z), b);
@@ -119,7 +119,8 @@ namespace ProjectFantasy.Combat
                 float mx = Mathf.Max(0f, mapHalfExtents.x - Mathf.Max(radius, 10f));
                 float mz = Mathf.Max(0f, mapHalfExtents.y - Mathf.Max(radius, 10f));
                 c = new Vector2(Mathf.Clamp(c.x, -mx, mx), Mathf.Clamp(c.y, -mz, mz));
-                if (NavMesh.SamplePosition(new Vector3(c.x, 0f, c.y), out _, 6f, NavMesh.AllAreas)) return c;
+                // Large radius: the ground may be up on the plateau or down in the canyon.
+                if (NavMesh.SamplePosition(new Vector3(c.x, 0f, c.y), out _, 25f, NavMesh.AllAreas)) return c;
             }
             return around;
         }
@@ -216,7 +217,7 @@ namespace ProjectFantasy.Combat
             if (wall != null)
             {
                 float r = Mathf.Max(0.01f, Radius);
-                wall.position = new Vector3(Center.x, -2f, Center.y);
+                wall.position = new Vector3(Center.x, -22f, Center.y); // from below the canyon floor to above the castle
                 wall.localScale = new Vector3(r, wallHeight, r);
                 wall.gameObject.SetActive(Radius > 0.05f);
             }
