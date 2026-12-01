@@ -70,7 +70,9 @@ namespace ProjectFantasy.EditorTools
         {
             boxCount = 0;
             CombatSetup.EnsureTextMeshProEssentials();
+            PixelTextureGenerator.GenerateAll();
             LoadMaterials();
+            AtmosphereSetup.ApplyPostProcessing(ProfilePath);
             CombatSetup.CreateWeapons();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -138,9 +140,10 @@ namespace ProjectFantasy.EditorTools
             CombatSetup.PlaceBuildingLoot(gameplay, specs.Select(s => (
                 new Vector3(s.x, BaseY(s, 0) + 0.05f, s.z - s.d * 0.2f),
                 s.floors > 1 ? new Vector3(s.x, StoreyH + 0.05f, s.z - s.d * 0.2f) : (Vector3?)null)).ToList());
-            CombatSetup.PlaceDummies(gameplay, c => mats.Values.First(m => m.color == c));
+            CombatSetup.PlaceDummies(gameplay, key => mats[key]);
             CombatSetup.CreateBotSpawner(15);
             CombatSetup.CreateZone();
+            AtmosphereSetup.CreateAmbientMotes();
             CombatSetup.CreateHud();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -563,6 +566,7 @@ namespace ProjectFantasy.EditorTools
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             camGo.AddComponent<HD2DCameraFollow>();
             camGo.AddComponent<OcclusionFader>();
+            camGo.AddComponent<PixelFilter>();
 
             var volGo = new GameObject("HD2D Global Volume");
             var vol = volGo.AddComponent<Volume>();
@@ -686,7 +690,13 @@ namespace ProjectFantasy.EditorTools
                 m = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial);
                 AssetDatabase.CreateAsset(m, path);
             }
-            m.color = color;
+            // Pixel-art texture if one exists for this palette entry; the texture carries the color.
+            var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(PixelTextureGenerator.PathFor(key));
+            m.SetTexture("_BaseMap", tex);
+            m.color = tex != null ? Color.white : color;
+            // Spheres and cylinders keep their own UVs, so give the textures used on them a tiling.
+            Vector2 tiling = key == "Foliage" ? new Vector2(3f, 2f) : key == "Bark" ? new Vector2(1f, 2f) : Vector2.one;
+            m.SetTextureScale("_BaseMap", tiling);
             if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
             EditorUtility.SetDirty(m);
             mats[key] = m;
@@ -719,9 +729,61 @@ namespace ProjectFantasy.EditorTools
             go.transform.localScale = size;
             go.GetComponent<Renderer>().sharedMaterial = m;
             if (!collider) Object.DestroyImmediate(go.GetComponent<Collider>());
+            if (type == PrimitiveType.Cube) go.GetComponent<MeshFilter>().sharedMesh = WorldUvBox(go.transform);
             GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
             boxCount++;
             return go;
+        }
+
+        // Unit cube whose UVs come from world space (axis-aligned boxes) or from its scaled local
+        // space (rotated boxes), so pixel textures keep the same density on every block and line
+        // up across neighbouring wall, floor and road pieces instead of stretching per object.
+        static Mesh WorldUvBox(Transform t)
+        {
+            var verts = new List<Vector3>(24);
+            var normals = new List<Vector3>(24);
+            var uvs = new List<Vector2>(24);
+            var tris = new List<int>(36);
+            bool aligned = Quaternion.Angle(t.rotation, Quaternion.identity) < 0.01f;
+            Vector3 scale = t.lossyScale;
+            float k = 1f / PixelTextureGenerator.MetersPerTile;
+
+            void Face(Vector3 n, Vector3 u, Vector3 v)
+            {
+                int start = verts.Count;
+                Vector3[] corners =
+                {
+                    (n - u - v) * 0.5f, (n + u - v) * 0.5f, (n + u + v) * 0.5f, (n - u + v) * 0.5f
+                };
+                foreach (var c in corners)
+                {
+                    verts.Add(c);
+                    normals.Add(n);
+                    Vector3 p = aligned ? t.TransformPoint(c) : Vector3.Scale(c, scale);
+                    Vector3 wn = aligned ? n : n; // projection axis (world for aligned, local otherwise)
+                    Vector2 uv = Mathf.Abs(wn.y) > 0.5f ? new Vector2(p.x, p.z)
+                               : Mathf.Abs(wn.x) > 0.5f ? new Vector2(p.z * -Mathf.Sign(wn.x), p.y)
+                               : new Vector2(p.x * Mathf.Sign(wn.z), p.y);
+                    uvs.Add(uv * k);
+                }
+                tris.AddRange(new[] { start, start + 2, start + 1, start, start + 3, start + 2 });
+            }
+
+            Face(Vector3.right, Vector3.forward, Vector3.up);
+            Face(Vector3.left, Vector3.back, Vector3.up);
+            Face(Vector3.up, Vector3.right, Vector3.forward);
+            Face(Vector3.down, Vector3.right, Vector3.back);
+            Face(Vector3.forward, Vector3.left, Vector3.up);
+            Face(Vector3.back, Vector3.right, Vector3.up);
+
+            var mesh = new Mesh { name = "PixelBox" };
+            mesh.SetVertices(verts);
+            mesh.SetNormals(normals);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateTangents();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static void BoundsWall(Transform parent, string name, Vector3 center, Vector3 size)

@@ -1,4 +1,4 @@
-using ProjectFantasy.Combat;
+﻿using ProjectFantasy.Combat;
 using ProjectFantasy.UI;
 using UnityEditor;
 using UnityEngine;
@@ -116,7 +116,7 @@ namespace ProjectFantasy.EditorTools
             p.loaded = weapon != null ? weapon.magazineSize : -1;
         }
 
-        public static void PlaceDummies(Transform parent, System.Func<Color, Material> mat)
+        public static void PlaceDummies(Transform parent, System.Func<string, Material> mat)
         {
             var root = new GameObject("TrainingDummies").transform;
             root.SetParent(parent, false);
@@ -130,7 +130,7 @@ namespace ProjectFantasy.EditorTools
             foreach (var s in spots) Dummy(root, "Dummy_" + i++, s, mat);
         }
 
-        static void Dummy(Transform parent, string name, Vector3 pos, System.Func<Color, Material> mat)
+        static void Dummy(Transform parent, string name, Vector3 pos, System.Func<string, Material> mat)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -142,12 +142,12 @@ namespace ProjectFantasy.EditorTools
             go.AddComponent<Health>().maxHealth = 100f;
             var body = new GameObject("Body").transform;
             body.SetParent(go.transform, false);
-            Part(go.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(0.9f, 0.03f, 0.9f), mat(Palette.Timber));
-            Part(body, PrimitiveType.Cylinder, new Vector3(0f, 0.5f, 0f), new Vector3(0.14f, 0.5f, 0.14f), mat(Palette.Timber));
-            Part(body, PrimitiveType.Cylinder, new Vector3(0f, 1.25f, 0f), new Vector3(0.62f, 0.42f, 0.62f), mat(Palette.Straw));
-            Part(body, PrimitiveType.Cube, new Vector3(0f, 1.4f, 0f), new Vector3(1.2f, 0.16f, 0.16f), mat(Palette.Straw));
-            Part(body, PrimitiveType.Sphere, new Vector3(0f, 1.88f, 0f), Vector3.one * 0.46f, mat(Palette.Straw));
-            Part(body, PrimitiveType.Cube, new Vector3(0f, 1.25f, -0.31f), new Vector3(0.3f, 0.3f, 0.02f), mat(Palette.Life));   // target patch
+            Part(go.transform, PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(0.9f, 0.03f, 0.9f), mat("Timber"));
+            Part(body, PrimitiveType.Cylinder, new Vector3(0f, 0.5f, 0f), new Vector3(0.14f, 0.5f, 0.14f), mat("Timber"));
+            Part(body, PrimitiveType.Cylinder, new Vector3(0f, 1.25f, 0f), new Vector3(0.62f, 0.42f, 0.62f), mat("Straw"));
+            Part(body, PrimitiveType.Cube, new Vector3(0f, 1.4f, 0f), new Vector3(1.2f, 0.16f, 0.16f), mat("Straw"));
+            Part(body, PrimitiveType.Sphere, new Vector3(0f, 1.88f, 0f), Vector3.one * 0.46f, mat("Straw"));
+            Part(body, PrimitiveType.Cube, new Vector3(0f, 1.25f, -0.31f), new Vector3(0.3f, 0.3f, 0.02f), mat("Life"));   // target patch
             var dummy = go.AddComponent<TrainingDummy>();
             dummy.body = body;
             go.AddComponent<HitFeedback>();
